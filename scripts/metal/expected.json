@@ -1,0 +1,1624 @@
+{
+ "ticks": [
+  {
+   "tick": 1,
+   "public": "e3014d29441f195429d279c0969577d40688e1fa9dff747f8f167eb05fba5a4a",
+   "step": "f26326c28ad978778bf1220267d8a543d608958f44a82aee09a073e068b90a6a",
+   "newton": 5,
+   "pcg": 138,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 0,
+    "PT+F": 0,
+    "EE+N": 0,
+    "EE+F": 0,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 2,
+   "public": "f0ef03ca7010b95f850a007401f27ee303cfee1df463ecdc450d5a69724f932e",
+   "step": "744b4a23930e49e5fc4052b786c81d96be56b2d6b223bcc966f4180aa2dec5e1",
+   "newton": 5,
+   "pcg": 96,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 0,
+    "PT+F": 0,
+    "EE+N": 0,
+    "EE+F": 0,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 3,
+   "public": "cc0ae5540a835fd2d203c5b9ae5edaea5efa2c8b9756ac75f10ca0f8d213a3c9",
+   "step": "743c4558ab3794076987c9688b0704b999d2a1be4e95b4e62e177eb119b1778c",
+   "newton": 6,
+   "pcg": 44,
+   "trials": 6,
+   "contacts": {
+    "PT+N": 4,
+    "PT+F": 0,
+    "EE+N": 0,
+    "EE+F": 0,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 4,
+   "public": "ad560ecb0bf0ddd05eb37031a1ab9c034e54b062e4a084cd85aaad252a8f0abc",
+   "step": "ea60796dff633ae4b6a9e713b26416d8775e2841eb44f52aaa673426a69ae45d",
+   "newton": 5,
+   "pcg": 7,
+   "trials": 6,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 0,
+    "EE+N": 572,
+    "EE+F": 0,
+    "PE+N": 294,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 5,
+   "public": "2cb15672cf2d412d75370896a0e76695b6aa2e9577b3118130702d4a0fe8d54b",
+   "step": "9dbf729819b87614e127a5a9a041a036b693b7693c638a3231b182aad3fa46c0",
+   "newton": 5,
+   "pcg": 30,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 604,
+    "PE+N": 123,
+    "PE+F": 270,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 6,
+   "public": "12255012f9f4f785ef172f296d63fad58a53fd43ebc86b93dda1755700420d41",
+   "step": "de8ee824552c45c44c4798a42371887b9b05a7badd3eaa549a280c4e24309aef",
+   "newton": 5,
+   "pcg": 41,
+   "trials": 7,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 7,
+   "public": "67a1eb0713659adab1c95810df7b3393e6b40af0e9f00dc9c615fc4ad8a940f9",
+   "step": "8e5704e62a1d2b68e00846fbbe211810b70f2af94745b18a32c9033fe7495f0e",
+   "newton": 5,
+   "pcg": 145,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 8,
+   "public": "0d31787076485cd7027843c38eebe20502e0dc2d23532fc324a3f637879bc270",
+   "step": "9a3187c3a61c0dd20dd05962cbdf8e789e3faaa781d21dc29d0df74601ddd1e7",
+   "newton": 5,
+   "pcg": 181,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 9,
+   "public": "b91e7aea7d6d5a01ae001212fffa4a15b1054b022825e9ecb936af92d6039723",
+   "step": "4d54c25cc4e713bc6589b78612a9db14589565f3805ee253ae4308b599d0e299",
+   "newton": 5,
+   "pcg": 236,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 10,
+   "public": "b965168abc003538a2c3f85abe1493b4e5f16d21a25046b3bde0fe6d4c7b039b",
+   "step": "8800ec90de1283af8ddf6e8d3c45a5b372c45aebceff22060a3ce328b6004283",
+   "newton": 5,
+   "pcg": 179,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 11,
+   "public": "1a448e9b632bdc822991e48f948049ca16ebeec4aba4f5480d637c846560d20d",
+   "step": "703b0e51cc2d01dc0ebadd945f7c2abe0cfd4220127b95fa40869d69e8853db0",
+   "newton": 5,
+   "pcg": 148,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 12,
+   "public": "14c666b330f07f4d25afa5374f380ca8e7d21f9ebc9c17eebc63938b3fc2ab8b",
+   "step": "3d05c4e19ff8e4399acd846e7f5e9c5da483e33d134963c8c622b53baf74183b",
+   "newton": 5,
+   "pcg": 160,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 13,
+   "public": "86784aff9e3925011abab971d0a63a449cbfa78fe041063dc8e52e4ede3733d1",
+   "step": "0858d978616fb52de7ac99a68cf4ee6139649e120144871e7db448f53a11f614",
+   "newton": 5,
+   "pcg": 133,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 14,
+   "public": "f3fe61cdcf2571b603206dc01252b0108af8d18418477c93b377946529575dd9",
+   "step": "d4c16656fb80f2f294e10b0048fc64151407266ecd0f26d6ca3bd7f971a24e66",
+   "newton": 5,
+   "pcg": 117,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 15,
+   "public": "97507cc3486a2b387711f8d7d68b1208467ce38e7cd8e308e6224571acfc1e7a",
+   "step": "61e375783c3843cd23bafbf75f1ab357df0445cfd422f40e6e0dd73dc1ff5701",
+   "newton": 5,
+   "pcg": 104,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 16,
+   "public": "64542450c190f4d689e2f798b6f34eaadc602859df149a8b20a640fabe83cefe",
+   "step": "ff6d5d16df883f8eac752fb3d942a4cd0c8d818fc6452190cbc95817796d6c7b",
+   "newton": 5,
+   "pcg": 71,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 17,
+   "public": "c35fc75bfb0bd0a2d2e42db6a77b3fbc9992ad5e8f8e553e36584ab528391eb8",
+   "step": "7b2e149001aa8374aeb427fd9a77228d7c1c00760911ef5a62b54801756875f3",
+   "newton": 5,
+   "pcg": 80,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 18,
+   "public": "447b98d06fbfb0e3ac157d68b5976d47f76bd27d2acaa1dedae676bce5030a55",
+   "step": "25881a247ea5c6a51184f0b68f894b3c503c6f9bad0f08f152b159cd957007f8",
+   "newton": 5,
+   "pcg": 80,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 19,
+   "public": "e0d52b8813ae226214eaceed83475921730fe952a5522524e6ea4c39620f7416",
+   "step": "8627a554745e74ec4c26b5fe85a7e0d3d1ba0c49c7091ca8159b388df89bd82e",
+   "newton": 5,
+   "pcg": 80,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 800,
+    "EE+F": 800,
+    "PE+N": 123,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 20,
+   "public": "e9aaf47b279bc5ebb770560c58afb571bbed561c7fb95d34558bfe929d8469bf",
+   "step": "31717bed4cc4700ce1e3227d3c88fb1e1553cf2a6690a69102991b45a30748f5",
+   "newton": 6,
+   "pcg": 106,
+   "trials": 8,
+   "contacts": {
+    "PT+N": 7016,
+    "PT+F": 6724,
+    "EE+N": 1176,
+    "EE+F": 800,
+    "PE+N": 297,
+    "PE+F": 123,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 21,
+   "public": "2db78a88571febc606a4304f6505a0d42a0307ef0711ffa93a52393698e4d066",
+   "step": "ae96a445c4a31213fe05e4f763def189d93c752284aded214e4acb53d97cb878",
+   "newton": 5,
+   "pcg": 33,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6896,
+    "PT+F": 7000,
+    "EE+N": 1088,
+    "EE+F": 1108,
+    "PE+N": 333,
+    "PE+F": 330,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 22,
+   "public": "f45637927679a3847b94624b81c0e07f0d296cf35972fc4a53f819b9e5520dd6",
+   "step": "a5074b5c84dbdcadc5c4a58625d6f34a24035010792e998229effdfcaf3bd591",
+   "newton": 10,
+   "pcg": 282,
+   "trials": 11,
+   "contacts": {
+    "PT+N": 6644,
+    "PT+F": 6784,
+    "EE+N": 1012,
+    "EE+F": 1076,
+    "PE+N": 345,
+    "PE+F": 324,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 23,
+   "public": "694520ee81229c45ca2085c0b3ead0f9218fb62de9bc019495a2c11e813842af",
+   "step": "62adaf6f1708789744116baa00f0bf210a070dd516d13308edb28f767f8c68fd",
+   "newton": 8,
+   "pcg": 219,
+   "trials": 8,
+   "contacts": {
+    "PT+N": 6496,
+    "PT+F": 6644,
+    "EE+N": 924,
+    "EE+F": 1012,
+    "PE+N": 189,
+    "PE+F": 345,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 24,
+   "public": "7c699e3172302d5e237ad59412acd28194ed4c82377aae8ac2d25fb4cf238ff1",
+   "step": "ba52b249ab261765640ef4808f1117cfe245dbb4bae92755e28388a1143efa14",
+   "newton": 7,
+   "pcg": 149,
+   "trials": 7,
+   "contacts": {
+    "PT+N": 6360,
+    "PT+F": 6496,
+    "EE+N": 908,
+    "EE+F": 924,
+    "PE+N": 186,
+    "PE+F": 189,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 25,
+   "public": "3e24af36c8d8056e25327967aa6893e3bd9e101e10558bc9154d650327f9fc44",
+   "step": "b95c86e2a0014d306061b8ec734ab53f9bbf038e32868a69ff5173def3731903",
+   "newton": 10,
+   "pcg": 210,
+   "trials": 10,
+   "contacts": {
+    "PT+N": 6268,
+    "PT+F": 6360,
+    "EE+N": 896,
+    "EE+F": 908,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 26,
+   "public": "d9e490eeb7219a4d0338aabdad0e4e7c3803b3d5b12cb850797f66867b3ed297",
+   "step": "6e01826b163824387588a441d6a847cb0ddc89aed78601a4db0589de82804078",
+   "newton": 9,
+   "pcg": 154,
+   "trials": 12,
+   "contacts": {
+    "PT+N": 6188,
+    "PT+F": 6264,
+    "EE+N": 884,
+    "EE+F": 896,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 27,
+   "public": "139911e4b072e191a1861244b69ac6c5a4bb2b4308e5b508f823437034eef2c1",
+   "step": "04f4e98c16155f7ac847d3a106b37d138a93a9a68fb36e3a40fdcdb9f24a6136",
+   "newton": 10,
+   "pcg": 200,
+   "trials": 14,
+   "contacts": {
+    "PT+N": 6104,
+    "PT+F": 6180,
+    "EE+N": 876,
+    "EE+F": 884,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 28,
+   "public": "1f47096ba9a48143b4738f6654c258cde99441326aa9c763547cdb8b799cf3d3",
+   "step": "a0b2286465afb0e62f21dc635c4fb6c14fa429642e6c8ca6dfccbaa3693831ae",
+   "newton": 17,
+   "pcg": 372,
+   "trials": 21,
+   "contacts": {
+    "PT+N": 6052,
+    "PT+F": 6104,
+    "EE+N": 884,
+    "EE+F": 876,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 29,
+   "public": "6c6a66e27913d879cf078ec71750fe5783722220dbab687fc15c18e0e8eac3d7",
+   "step": "acceac5e0c684036235f76510cad7cf0bfcffe872253cbb2e5bd697c44899571",
+   "newton": 16,
+   "pcg": 355,
+   "trials": 19,
+   "contacts": {
+    "PT+N": 6052,
+    "PT+F": 6052,
+    "EE+N": 892,
+    "EE+F": 884,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 30,
+   "public": "9e933234a36f86bb6af745a32d50e878c2b1a9dade464fc00d3793bdffc9bb82",
+   "step": "9250de9ed24c3e4c5b8af2a4ec51e98e4e51b11a5e3f1ae228bd04f3d4e8bb50",
+   "newton": 15,
+   "pcg": 340,
+   "trials": 18,
+   "contacts": {
+    "PT+N": 6080,
+    "PT+F": 6052,
+    "EE+N": 892,
+    "EE+F": 892,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 31,
+   "public": "d51a71788c0b1e2c7041787645134b920ed7175fc9258499ff148e921069ab2b",
+   "step": "337fe3911d32056cbb4b14ba6e3b8a70623d9969ed80c1493cef391be52f44e3",
+   "newton": 15,
+   "pcg": 346,
+   "trials": 17,
+   "contacts": {
+    "PT+N": 6168,
+    "PT+F": 6084,
+    "EE+N": 972,
+    "EE+F": 892,
+    "PE+N": 351,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 32,
+   "public": "0510c9729e2ae19e05a397fa5406fa81da57775a7ebe38d38d1665156e947af6",
+   "step": "60d705eb8667ac14d8f4cd7d6b63bc879167b88030034a9e2f3219d3f0a25943",
+   "newton": 15,
+   "pcg": 335,
+   "trials": 19,
+   "contacts": {
+    "PT+N": 6236,
+    "PT+F": 6168,
+    "EE+N": 896,
+    "EE+F": 972,
+    "PE+N": 186,
+    "PE+F": 351,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 33,
+   "public": "04fcc109442ab21a02bdefcd9fff7b48a7f1ddf89fc407b8618d64b21dcf67f4",
+   "step": "db25ac2e9dc191e4192596c6f7ecca850124117adb742a69f4bad0b57d1e5a5e",
+   "newton": 16,
+   "pcg": 391,
+   "trials": 20,
+   "contacts": {
+    "PT+N": 6320,
+    "PT+F": 6232,
+    "EE+N": 896,
+    "EE+F": 896,
+    "PE+N": 186,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 34,
+   "public": "9a604091ca03e5dab5d66921556b891b9204adbe3321e2a7038d62749c0d43e8",
+   "step": "457294f9013061d306c1740886883885e2bb781108ebc649aa6d53336f91aa73",
+   "newton": 22,
+   "pcg": 870,
+   "trials": 23,
+   "contacts": {
+    "PT+N": 6276,
+    "PT+F": 6316,
+    "EE+N": 848,
+    "EE+F": 896,
+    "PE+N": 228,
+    "PE+F": 186,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 35,
+   "public": "4f652786313d9a7225a7fd81d8f0de4642a1cd886afdabae739f7e690bd38bb3",
+   "step": "8d7431391ee34a33b7c53ef3825b08db7cf417def1735cb166d04c206adf402b",
+   "newton": 12,
+   "pcg": 571,
+   "trials": 13,
+   "contacts": {
+    "PT+N": 6180,
+    "PT+F": 6272,
+    "EE+N": 832,
+    "EE+F": 848,
+    "PE+N": 228,
+    "PE+F": 228,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 36,
+   "public": "ded7d1f7a6bb610ba87bebab33afaf758926120ebcc44466d79ccfa5e35dcce6",
+   "step": "e22be2d0f2de28f1200883fb20d98f5105e7c0811d666f31eaeaaa4d4ed68eae",
+   "newton": 10,
+   "pcg": 334,
+   "trials": 12,
+   "contacts": {
+    "PT+N": 6112,
+    "PT+F": 6180,
+    "EE+N": 824,
+    "EE+F": 832,
+    "PE+N": 228,
+    "PE+F": 228,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 37,
+   "public": "adb7bbffa6da92d71d93610819b47e4aa3b15f239a9745a4b9da556a4b9dc732",
+   "step": "3b52d0290971313cbd301530c518cac235eb28b44183831e0d7c2e64f8da6752",
+   "newton": 19,
+   "pcg": 657,
+   "trials": 26,
+   "contacts": {
+    "PT+N": 5580,
+    "PT+F": 6100,
+    "EE+N": 796,
+    "EE+F": 824,
+    "PE+N": 300,
+    "PE+F": 228,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 38,
+   "public": "adef2b5a3860969ab6c703cbd406a7268263d032f0f2a763b3c6b833688662c4",
+   "step": "2c43dd264ca1b7122c837eb13dad9d1676c31b3521027907edc2518ee80a24d0",
+   "newton": 10,
+   "pcg": 417,
+   "trials": 10,
+   "contacts": {
+    "PT+N": 5356,
+    "PT+F": 5580,
+    "EE+N": 796,
+    "EE+F": 796,
+    "PE+N": 300,
+    "PE+F": 300,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 39,
+   "public": "8a667c1f8db4809b6baaee8d76860586e27ebc72f64de82ef9b34364176dfef0",
+   "step": "6aae2161c107f3565bc2424d83acea29bd79b9a8f9cf186e2adb98d76ee3e16b",
+   "newton": 8,
+   "pcg": 294,
+   "trials": 8,
+   "contacts": {
+    "PT+N": 5340,
+    "PT+F": 5356,
+    "EE+N": 788,
+    "EE+F": 796,
+    "PE+N": 288,
+    "PE+F": 300,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 40,
+   "public": "aa1d33b5e0e251aa19138f862ba8734c2ea265fa4dbe458ff28f1e1dba99980e",
+   "step": "94d0899174e9d45329770c6797033ba8247ac42d1ef8037ea54a5ce1e6240062",
+   "newton": 6,
+   "pcg": 82,
+   "trials": 6,
+   "contacts": {
+    "PT+N": 5652,
+    "PT+F": 5332,
+    "EE+N": 880,
+    "EE+F": 788,
+    "PE+N": 297,
+    "PE+F": 288,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 41,
+   "public": "f6139a4177efb9e65d78a23cae01eca56471a198fc704409e0ed47f1904bfdfe",
+   "step": "0b71537b368076fc57016ab0d281df4db69daf7e98a83994a9ad0c7208f3e668",
+   "newton": 10,
+   "pcg": 268,
+   "trials": 12,
+   "contacts": {
+    "PT+N": 5976,
+    "PT+F": 5640,
+    "EE+N": 968,
+    "EE+F": 884,
+    "PE+N": 426,
+    "PE+F": 297,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 42,
+   "public": "ab14087fa42d135acd06683039828dd3d5cbe1adc2ce6f4386eaab53ce446c8d",
+   "step": "10748a66c3a4d96abf7773cc47c6fccf9230655f108c9f24b395e65aa1136445",
+   "newton": 10,
+   "pcg": 238,
+   "trials": 12,
+   "contacts": {
+    "PT+N": 6120,
+    "PT+F": 5972,
+    "EE+N": 872,
+    "EE+F": 960,
+    "PE+N": 270,
+    "PE+F": 417,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 43,
+   "public": "82fb48f5953bfc63491433910d98b8a1f7a5605207cc808d19c2436f4f998058",
+   "step": "d4c11cce2f2b5feb63f770869904964e0be62d28ef51541141b26081628a7ec4",
+   "newton": 13,
+   "pcg": 487,
+   "trials": 21,
+   "contacts": {
+    "PT+N": 6184,
+    "PT+F": 6108,
+    "EE+N": 884,
+    "EE+F": 872,
+    "PE+N": 222,
+    "PE+F": 270,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 44,
+   "public": "cbabf7e728baed7e9393354dc53bddecd499f9052f76ad20772889df7cf1f5fe",
+   "step": "a044b179cc4cd138d2fb97ab24a5a5f54d7c68615d7e8406ec2ae771a3825f8a",
+   "newton": 16,
+   "pcg": 385,
+   "trials": 24,
+   "contacts": {
+    "PT+N": 6240,
+    "PT+F": 6184,
+    "EE+N": 872,
+    "EE+F": 884,
+    "PE+N": 162,
+    "PE+F": 222,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 45,
+   "public": "66996b66dabcb6f7adb0968bdc088d141abab9067d3e8e5ec0b54bfa3b7de41e",
+   "step": "65e4f853c996a70850f6284d363201eef7fe002cc2c6a47b7b7f2bdc2f66c66b",
+   "newton": 15,
+   "pcg": 368,
+   "trials": 22,
+   "contacts": {
+    "PT+N": 6224,
+    "PT+F": 6244,
+    "EE+N": 856,
+    "EE+F": 872,
+    "PE+N": 132,
+    "PE+F": 162,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 46,
+   "public": "fd9434e6bdaf02bc8149002c901a803ba5858207c5ee27a9e3c87f80cad794de",
+   "step": "148363229d0a139fbf4986a633a2c625eb67dd751c0749bea07bbd35e0422590",
+   "newton": 16,
+   "pcg": 399,
+   "trials": 25,
+   "contacts": {
+    "PT+N": 6192,
+    "PT+F": 6224,
+    "EE+N": 848,
+    "EE+F": 856,
+    "PE+N": 132,
+    "PE+F": 132,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 47,
+   "public": "f5091a805721a9730991bdfe73524b6eead1fc1aa5036edeb5fe5b7632a7f200",
+   "step": "83157bab59d19bef0f31bb759475495df7ed7058cb3163f6951e55d8fd099fee",
+   "newton": 16,
+   "pcg": 428,
+   "trials": 22,
+   "contacts": {
+    "PT+N": 6092,
+    "PT+F": 6180,
+    "EE+N": 836,
+    "EE+F": 848,
+    "PE+N": 114,
+    "PE+F": 132,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 48,
+   "public": "676211d4622801a0039d0d325c96a815d1134eebb6dab9e25c899efd7a9ca63f",
+   "step": "88d203abd10466b5710dbd1445cdbb7d898bbbbb0de0fbdce8396427dc889c55",
+   "newton": 16,
+   "pcg": 601,
+   "trials": 21,
+   "contacts": {
+    "PT+N": 5976,
+    "PT+F": 6088,
+    "EE+N": 816,
+    "EE+F": 836,
+    "PE+N": 120,
+    "PE+F": 114,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 49,
+   "public": "8215031efff8df8fdcf9080f06247f7b43e61c6d2effaa8a90f971b7732f6db4",
+   "step": "a4ba6523768966cff9cf5df06a3956fec1b647319e91f78793a84cb491eba431",
+   "newton": 8,
+   "pcg": 257,
+   "trials": 10,
+   "contacts": {
+    "PT+N": 6016,
+    "PT+F": 5968,
+    "EE+N": 928,
+    "EE+F": 816,
+    "PE+N": 267,
+    "PE+F": 120,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 50,
+   "public": "5705c0027ae97b658f6dda96f43de3b1e6b72261401a5892e5e884ed5c064563",
+   "step": "cf2ac619e5562eecdac170051a28d3e150e017e0b44227522771bf4129096118",
+   "newton": 8,
+   "pcg": 140,
+   "trials": 13,
+   "contacts": {
+    "PT+N": 5976,
+    "PT+F": 6008,
+    "EE+N": 852,
+    "EE+F": 932,
+    "PE+N": 126,
+    "PE+F": 258,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 51,
+   "public": "b3a30cbfa40aa1429cf439e7a3c0166bae860057fd06941fed9f677b6bfdda69",
+   "step": "79343700146e655d8c903d67fef94e852d12142109fb29e0cd3f836dede31e88",
+   "newton": 13,
+   "pcg": 287,
+   "trials": 17,
+   "contacts": {
+    "PT+N": 5944,
+    "PT+F": 5968,
+    "EE+N": 820,
+    "EE+F": 852,
+    "PE+N": 120,
+    "PE+F": 126,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 52,
+   "public": "e039652502428f76948a43c3b3c26c8f52ca5c9b07bbae74be73060346e664e0",
+   "step": "f3dfe47131180d857145715add48fbbc4d08c9765e659cfe924cdfd8a7074c20",
+   "newton": 10,
+   "pcg": 239,
+   "trials": 13,
+   "contacts": {
+    "PT+N": 5912,
+    "PT+F": 5948,
+    "EE+N": 820,
+    "EE+F": 820,
+    "PE+N": 96,
+    "PE+F": 120,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 53,
+   "public": "82780914e8bca5db7072d5b2f3f9bcd750eb794333dcfd2496fb24d133a81d53",
+   "step": "778bd5186c35207aff1481eba01cdfc42b8139eaeb8f63dc2fa0dac7dcf335c6",
+   "newton": 14,
+   "pcg": 611,
+   "trials": 16,
+   "contacts": {
+    "PT+N": 5892,
+    "PT+F": 5908,
+    "EE+N": 824,
+    "EE+F": 820,
+    "PE+N": 96,
+    "PE+F": 96,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 54,
+   "public": "7cbc9b594a942d578c0d06dcfaad6ca13f5bc18ae463c0a2885e1908bc769ea6",
+   "step": "6cbbb6a0e1bf8299f42082ce44c93f69d907e89f7853a62374b415f8d6d5ee8e",
+   "newton": 15,
+   "pcg": 671,
+   "trials": 17,
+   "contacts": {
+    "PT+N": 5952,
+    "PT+F": 5896,
+    "EE+N": 816,
+    "EE+F": 820,
+    "PE+N": 96,
+    "PE+F": 96,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 55,
+   "public": "d49f6e4e4cb30b55c9c4a82fb66ea93b44e0bed8ba7b04e7524f91567830e526",
+   "step": "ebfc910e8fcf6df588b62fece79536b7a9356408fd404c1b4b950456f3806919",
+   "newton": 14,
+   "pcg": 469,
+   "trials": 20,
+   "contacts": {
+    "PT+N": 5988,
+    "PT+F": 5944,
+    "EE+N": 820,
+    "EE+F": 816,
+    "PE+N": 96,
+    "PE+F": 96,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 56,
+   "public": "4091b08fbcf91a04d3fca297dd1326496d8136e6c146e89186fb123294d6d70f",
+   "step": "dd0770e8a2a92e485851c113efba7995380da45102c8f62f625421b809ae7cec",
+   "newton": 10,
+   "pcg": 263,
+   "trials": 13,
+   "contacts": {
+    "PT+N": 5992,
+    "PT+F": 5988,
+    "EE+N": 816,
+    "EE+F": 816,
+    "PE+N": 96,
+    "PE+F": 96,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 57,
+   "public": "4e235f5a79ec8ad68f5b3cc83037f4739f7689c14dda50d4f1aecdf37f320d79",
+   "step": "780b303914e3c60cfa10b1ceff281afa6e2ea55ead261a497f070bc4083c1f20",
+   "newton": 13,
+   "pcg": 305,
+   "trials": 14,
+   "contacts": {
+    "PT+N": 5988,
+    "PT+F": 5988,
+    "EE+N": 832,
+    "EE+F": 816,
+    "PE+N": 129,
+    "PE+F": 96,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 58,
+   "public": "01b9df013d1f23d5f2158d12b8e214e0bebb1838f17c7082e407ffcd3d979650",
+   "step": "a55ee26582f0310ed322a00341aa7a15caa55841d893978088e2fe78461392ab",
+   "newton": 18,
+   "pcg": 891,
+   "trials": 19,
+   "contacts": {
+    "PT+N": 5916,
+    "PT+F": 5988,
+    "EE+N": 844,
+    "EE+F": 832,
+    "PE+N": 219,
+    "PE+F": 129,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 59,
+   "public": "cba6e33bef3230ae26a84540da595f2ef73bb1c14e2af0e180bfe2f19f1f1c22",
+   "step": "23af499b822ce48390b4bee0f0bc4c190134a2fcb07080325415a6118396b188",
+   "newton": 23,
+   "pcg": 973,
+   "trials": 23,
+   "contacts": {
+    "PT+N": 5952,
+    "PT+F": 5916,
+    "EE+N": 908,
+    "EE+F": 852,
+    "PE+N": 273,
+    "PE+F": 219,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 60,
+   "public": "f47a45192b4a9bf4cda1b9cdc5bcee1c6ac196b773cad72b9f94e97939c40ddf",
+   "step": "0a2f7a354a74df48dacf46b45a9e304226cf598d942f43354489ca96a7b8f998",
+   "newton": 13,
+   "pcg": 547,
+   "trials": 16,
+   "contacts": {
+    "PT+N": 5760,
+    "PT+F": 5944,
+    "EE+N": 900,
+    "EE+F": 900,
+    "PE+N": 333,
+    "PE+F": 264,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 61,
+   "public": "5ee491d9df774d8f04eaec5e323c053032986d9ccc05130fca706ead9236a3cc",
+   "step": "6b57ebdaf658f68315a4b4534640fbb10eb8c7095ebaf395e72ad3483616dd1b",
+   "newton": 14,
+   "pcg": 517,
+   "trials": 17,
+   "contacts": {
+    "PT+N": 5428,
+    "PT+F": 5760,
+    "EE+N": 900,
+    "EE+F": 900,
+    "PE+N": 426,
+    "PE+F": 333,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 62,
+   "public": "6030244dfb9d79a19a5c31ec8139b166c8466d8aa7001ee068158687f1427cb7",
+   "step": "b134e2128d5c9bc2f4b914599c687a23b4ae08e061ee16a1cc4efb9fe7aecd51",
+   "newton": 5,
+   "pcg": 199,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 5216,
+    "PT+F": 5428,
+    "EE+N": 864,
+    "EE+F": 900,
+    "PE+N": 399,
+    "PE+F": 426,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 63,
+   "public": "244bbfdcb060222433afe8145d02bb26c4ea44a428d62ee1486873337bd14411",
+   "step": "0fda1491af988e18626b1129df919e589248f5e9d26d9b5c0bea1d6656227738",
+   "newton": 5,
+   "pcg": 130,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 5264,
+    "PT+F": 5200,
+    "EE+N": 872,
+    "EE+F": 860,
+    "PE+N": 408,
+    "PE+F": 399,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 64,
+   "public": "a3e83fe4bde8816a357d165dccbfc02f1543fa90d1018b5a4aeb8d3257e3d85b",
+   "step": "972c3624c494d3d522c8b598dd5142056263fe0b80ed1483862f87bbd5728a92",
+   "newton": 6,
+   "pcg": 86,
+   "trials": 7,
+   "contacts": {
+    "PT+N": 5696,
+    "PT+F": 5264,
+    "EE+N": 952,
+    "EE+F": 872,
+    "PE+N": 462,
+    "PE+F": 408,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 65,
+   "public": "c4fe626023b4a2a73593e63e3dbce9f22eb910bb21763f3f11244a9c26831dcd",
+   "step": "9b23de0dbd78ebf204ede1044de02c4db046f9ee1c931086ba6676f1cc605c18",
+   "newton": 6,
+   "pcg": 87,
+   "trials": 6,
+   "contacts": {
+    "PT+N": 6120,
+    "PT+F": 5696,
+    "EE+N": 1020,
+    "EE+F": 948,
+    "PE+N": 471,
+    "PE+F": 453,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 66,
+   "public": "4645433cf6b21c3d0d880a97f9481d74a1e68ec4f3b9c17ba18266bbb09010a8",
+   "step": "4cb739eaeb0aac801c799f599d20a2336fc7e14c93cafd2fdf32afdc715ed6ee",
+   "newton": 5,
+   "pcg": 124,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6268,
+    "PT+F": 6112,
+    "EE+N": 1008,
+    "EE+F": 1020,
+    "PE+N": 444,
+    "PE+F": 471,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 67,
+   "public": "6bdc317903b713aaf64d050fde01e5bd3e0695fea89e56db43f52693df35eb6b",
+   "step": "93f2868e40f25a3f6e6bf5a4afee40889c43ad594f9f52c26d1f4c7cac443467",
+   "newton": 5,
+   "pcg": 86,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6364,
+    "PT+F": 6260,
+    "EE+N": 980,
+    "EE+F": 1008,
+    "PE+N": 399,
+    "PE+F": 444,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 68,
+   "public": "82051323491a1aa0e8bb4248776482d7028d2c58ea48a4e3376835a135296ad7",
+   "step": "71360ea18f2d508f98045b98026efcb0ca96bdaf463de316ccf7e9c925224303",
+   "newton": 5,
+   "pcg": 155,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6348,
+    "PT+F": 6364,
+    "EE+N": 968,
+    "EE+F": 972,
+    "PE+N": 381,
+    "PE+F": 390,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 69,
+   "public": "45d53e368849fc335bf73e19732e77b54ce377f7127638b2b0f5aafdf1a9ec87",
+   "step": "868285d0bc0008d5a480e8b9183dd35a8e232d1fed7f2637e9379bb0e7e42c92",
+   "newton": 5,
+   "pcg": 154,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6328,
+    "PT+F": 6348,
+    "EE+N": 964,
+    "EE+F": 968,
+    "PE+N": 372,
+    "PE+F": 381,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 70,
+   "public": "c86ea0753f618d6d9a2250b2f8c928a533f51bbb4e703564837b70c838e25d29",
+   "step": "0002b08ceff483c69d90778924becc8fd0f9f24b59d8c8e89d88b4a4854b262f",
+   "newton": 5,
+   "pcg": 156,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6296,
+    "PT+F": 6328,
+    "EE+N": 952,
+    "EE+F": 964,
+    "PE+N": 354,
+    "PE+F": 372,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 71,
+   "public": "c5b79788f622e2a8df1d82542610474a1d083511fe0ab4b572053a5ec49dd7d2",
+   "step": "f9bd799e362f231430e493b62d970d3dbf32c464f3074a482d8410d1960f71fe",
+   "newton": 5,
+   "pcg": 154,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6280,
+    "PT+F": 6296,
+    "EE+N": 944,
+    "EE+F": 952,
+    "PE+N": 345,
+    "PE+F": 354,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 72,
+   "public": "7ebf94cfd918898735255bfd6a6f533b637cf92555cce2c2499b120561dfecfd",
+   "step": "adabf3ea20b4365bd88b354c2348081e10229fec984aa8e38d94a7dc1b6bf060",
+   "newton": 5,
+   "pcg": 110,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6308,
+    "PT+F": 6280,
+    "EE+N": 928,
+    "EE+F": 944,
+    "PE+N": 345,
+    "PE+F": 345,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 73,
+   "public": "bdf8e890a2b0c2f1bd08a5ffbd49af38a7ccf627c3125dae5b341aa108135078",
+   "step": "08fc324296dc3d647e19be0962485b2d38a5bdc74ca5ca381317c815a0afdbdd",
+   "newton": 7,
+   "pcg": 94,
+   "trials": 9,
+   "contacts": {
+    "PT+N": 5960,
+    "PT+F": 6312,
+    "EE+N": 384,
+    "EE+F": 928,
+    "PE+N": 60,
+    "PE+F": 345,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 74,
+   "public": "e37f367dae5f9c33998a763ca3bf898b20835a4ceb5532037010f9c6b4cee049",
+   "step": "579e7f6a4de7e21a7233ede268e26b3f546bb937047c2dd15aa3818471fe7701",
+   "newton": 10,
+   "pcg": 292,
+   "trials": 11,
+   "contacts": {
+    "PT+N": 5604,
+    "PT+F": 6004,
+    "EE+N": 208,
+    "EE+F": 396,
+    "PE+N": 0,
+    "PE+F": 60,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 75,
+   "public": "0c3a0e4198b519c4c70fa517d52f61e3ef65fe1bcb32a3a95aa4ca7bbf3fb62a",
+   "step": "e51b0944d0b0711be4f954b61ac987a633782a910aa53f515b38a1992be0ed56",
+   "newton": 5,
+   "pcg": 234,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 5740,
+    "PT+F": 5592,
+    "EE+N": 224,
+    "EE+F": 208,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 76,
+   "public": "685d64d5ae924e1b37918c669b8dd7d9b2d798c380be53a6622dd776727d7e3c",
+   "step": "99ecac624acb40e92c4b4ce7aa51d6d5d12a014388a05765d4cf8ea8bfb72755",
+   "newton": 5,
+   "pcg": 104,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6140,
+    "PT+F": 5740,
+    "EE+N": 232,
+    "EE+F": 224,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 77,
+   "public": "ec6f0af7e676ec19ca64084843fba5ec6139d93596d64e27a31eeb3739e9f10b",
+   "step": "1fd2ffe2938e81517f8adbb0690c9c4c5c3c3c5df0f25b81ad520f2139010b19",
+   "newton": 5,
+   "pcg": 91,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6504,
+    "PT+F": 6136,
+    "EE+N": 252,
+    "EE+F": 232,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 78,
+   "public": "6cbcc5a920431089c33f3cfd2482e401dc6e306f12551b3f7c11491dc40ae8ee",
+   "step": "07cd8ca68568c8ada5759931a7832718e2c638c73d4db56a918c2599ab5c20c8",
+   "newton": 5,
+   "pcg": 18,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6500,
+    "EE+N": 288,
+    "EE+F": 252,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 79,
+   "public": "67cbef9106f0b9024715d6d879e1203f3e2f8d3fffba2e130fba9be8ed8305ec",
+   "step": "22daf0ba4e03d26906befbce72c9ad2f8440cfd7ed0532bf8b59e25115cc68a0",
+   "newton": 5,
+   "pcg": 165,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 80,
+   "public": "baadcc45057c062db06411e1c22d01357099dae170a9208be51ac0bffc60251b",
+   "step": "911e403113fa3cced18fa0dafa1372ee47c58cf0cf2bf14962000831f4a57aef",
+   "newton": 5,
+   "pcg": 219,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 81,
+   "public": "279a815ac49ee020d0fbf36c08ef66903940834e86211d315d87af7d947053c5",
+   "step": "d17a7aacdb0b6a1e93c69004b52f05528f16dd20310479f26f41780507759645",
+   "newton": 5,
+   "pcg": 308,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 82,
+   "public": "f4723431be374bde44ce310fc6bba0e2a396e36561bdea24aa728424a3e7ea16",
+   "step": "dab635df76fb1dfcf0e2173328793f3711da9832acfa5147d2cbf940a6fbcf43",
+   "newton": 5,
+   "pcg": 263,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 83,
+   "public": "02fab00d84883a601d3c7cfb21ba3b8dc900cb1366e407b346d526443ba64f03",
+   "step": "79a8bf44affba3916d4edec3ad557a5675069cddbb3234734f833288c81a5bb4",
+   "newton": 5,
+   "pcg": 260,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 84,
+   "public": "d5bd21cbe4ab65de1a3917748aedbd4f1e7f384381b5a35ccd31bfa377b8c8de",
+   "step": "f76b15d9700fed1331ae02bbc3089f38ea6b5fd5070fd5ee59995da7a6638070",
+   "newton": 5,
+   "pcg": 210,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 85,
+   "public": "d14ccae13d42f2a5def9b59982f4beccadc44fdf730c392ee2db31d632ca7008",
+   "step": "07ce2f5ee7a8bb63081dfc72698fbabea38afb455e319fb09e3d6ab49ca4d78b",
+   "newton": 5,
+   "pcg": 209,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 86,
+   "public": "2133445bfc3c3aa02267385c152fba7cd9d42cfab92d91742d5971129bea27a0",
+   "step": "c8d4a7b5c6a9760479106071a0549289f4da98ca2c3fd1e3e1ad9ca1149b8160",
+   "newton": 5,
+   "pcg": 196,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 87,
+   "public": "69736d417f0ab3cc9dbe257d3163ee1e7da3291f6c2709b974bfc231fd9182b1",
+   "step": "9c9d98e29151f61a192ff6077a0f059310162720cd9b414f51ebc8cf1cef6783",
+   "newton": 5,
+   "pcg": 164,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 88,
+   "public": "f066c6baa0963d1e886de5085ff269554fbd985ce2af1ca291c22575092857b3",
+   "step": "dc27c31881434fad734eafbf760e52f7a7511847e9f913964d2bc63b0f93371b",
+   "newton": 5,
+   "pcg": 117,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 89,
+   "public": "87202b55591aa31225b8e714acc313d2455ad7f644e115f52913d8c2d0fb7a06",
+   "step": "8309bf52d9f0d36bdc0bb2e81ecc405ed53331a58a45a9a6c61e4260c85bab3b",
+   "newton": 5,
+   "pcg": 130,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  },
+  {
+   "tick": 90,
+   "public": "71c8cf123c538a0123188cd23954e566a10a4b47a0ce96ddcd45d78144cd17de",
+   "step": "4d7133a37aba08ea08e8db87a2753644a4c9aa985518103908ab08adf7f69d26",
+   "newton": 5,
+   "pcg": 113,
+   "trials": 5,
+   "contacts": {
+    "PT+N": 6724,
+    "PT+F": 6724,
+    "EE+N": 288,
+    "EE+F": 288,
+    "PE+N": 0,
+    "PE+F": 0,
+    "PP+N": 0,
+    "PP+F": 0
+   }
+  }
+ ]
+}

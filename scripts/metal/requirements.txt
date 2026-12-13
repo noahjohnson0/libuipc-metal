@@ -1,0 +1,10 @@
+# Build and runtime environment for the Metal backend, as tested.
+# NumPy and SciPy feed the engine host (cloth_engine.py); the gate's expected
+# hashes were recorded with these versions.
+cmake==3.31.10
+ninja==1.13.2
+numpy==2.5.5
+scipy==1.18.1
+pybind11==3.1.0
+pybind11-stubgen==3.0.0
+typing_extensions==4.15.0
