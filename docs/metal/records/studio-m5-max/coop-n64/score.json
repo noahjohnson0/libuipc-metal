@@ -1,0 +1,141 @@
+{
+ "arms": {
+  "coop": {
+   "gate1": {
+    "lanes": 1,
+    "passes": 150,
+    "lane_ticks": 150,
+    "wall_s": 6.282979,
+    "advance_s": 6.262052,
+    "gpu_s": 6.1596515,
+    "ticks_per_s_wall": 23.874025362809583,
+    "ticks_per_s_advance": 23.953809390276543,
+    "ticks_per_s_gpu": 24.352027058673695,
+    "newton": 750,
+    "pcg": 9276,
+    "trials": 750
+   },
+   "rounds": [
+    {
+     "lanes": 64,
+     "passes": 150,
+     "lane_ticks": 9600,
+     "wall_s": 121.334112,
+     "advance_s": 120.405722,
+     "gpu_s": 120.185418,
+     "ticks_per_s_wall": 79.12037135937501,
+     "ticks_per_s_advance": 79.73043008703523,
+     "ticks_per_s_gpu": 79.87657870441487,
+     "newton": 48000,
+     "pcg": 593664,
+     "trials": 48000
+    },
+    {
+     "lanes": 64,
+     "passes": 150,
+     "lane_ticks": 9600,
+     "wall_s": 121.333417,
+     "advance_s": 120.410722,
+     "gpu_s": 120.194087,
+     "ticks_per_s_wall": 79.12082456228856,
+     "ticks_per_s_advance": 79.72711931749733,
+     "ticks_per_s_gpu": 79.87081760519551,
+     "newton": 48000,
+     "pcg": 593664,
+     "trials": 48000
+    }
+   ],
+   "work": [
+    [
+     48000,
+     593664,
+     48000
+    ]
+   ],
+   "ticks_per_s_wall_mean": 79.12059796083179,
+   "ticks_per_s_wall_min": 79.12037135937501,
+   "ticks_per_s_wall_max": 79.12082456228856,
+   "ticks_per_s_advance_mean": 79.72877470226628,
+   "ticks_per_s_advance_min": 79.72711931749733,
+   "ticks_per_s_advance_max": 79.73043008703523,
+   "ticks_per_s_gpu_mean": 79.8736981548052,
+   "ticks_per_s_gpu_min": 79.87081760519551,
+   "ticks_per_s_gpu_max": 79.87657870441487
+  },
+  "d4": {
+   "gate1": {
+    "lanes": 1,
+    "passes": 150,
+    "lane_ticks": 150,
+    "wall_s": 6.507921,
+    "advance_s": 6.487034,
+    "gpu_s": 6.384971,
+    "ticks_per_s_wall": 23.048835411493165,
+    "ticks_per_s_advance": 23.12304822203799,
+    "ticks_per_s_gpu": 23.492667390345233,
+    "newton": 750,
+    "pcg": 9276,
+    "trials": 750
+   },
+   "rounds": [
+    {
+     "lanes": 64,
+     "passes": 150,
+     "lane_ticks": 9600,
+     "wall_s": 129.683721,
+     "advance_s": 128.752502,
+     "gpu_s": 128.53518499999998,
+     "ticks_per_s_wall": 74.02625345705496,
+     "ticks_per_s_advance": 74.56165783869584,
+     "ticks_per_s_gpu": 74.68772072020592,
+     "newton": 48000,
+     "pcg": 593664,
+     "trials": 48000
+    },
+    {
+     "lanes": 64,
+     "passes": 150,
+     "lane_ticks": 9600,
+     "wall_s": 129.719052,
+     "advance_s": 128.791506,
+     "gpu_s": 128.569991,
+     "ticks_per_s_wall": 74.00609125635609,
+     "ticks_per_s_advance": 74.53907713448122,
+     "ticks_per_s_gpu": 74.66750153229769,
+     "newton": 48000,
+     "pcg": 593664,
+     "trials": 48000
+    }
+   ],
+   "work": [
+    [
+     48000,
+     593664,
+     48000
+    ]
+   ],
+   "ticks_per_s_wall_mean": 74.01617235670552,
+   "ticks_per_s_wall_min": 74.00609125635609,
+   "ticks_per_s_wall_max": 74.02625345705496,
+   "ticks_per_s_advance_mean": 74.55036748658853,
+   "ticks_per_s_advance_min": 74.53907713448122,
+   "ticks_per_s_advance_max": 74.56165783869584,
+   "ticks_per_s_gpu_mean": 74.6776111262518,
+   "ticks_per_s_gpu_min": 74.66750153229769,
+   "ticks_per_s_gpu_max": 74.68772072020592
+  }
+ },
+ "baseline": "d4",
+ "ratios": {
+  "coop": {
+   "ticks_per_s_wall": 1.0689636526937187,
+   "ticks_per_s_advance": 1.0694618603537982,
+   "ticks_per_s_gpu": 1.0695802523700009
+  },
+  "d4": {
+   "ticks_per_s_wall": 1.0,
+   "ticks_per_s_advance": 1.0,
+   "ticks_per_s_gpu": 1.0
+  }
+ }
+}

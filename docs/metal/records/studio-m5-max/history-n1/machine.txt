@@ -1,0 +1,37 @@
+ProductVersion:		27.2
+BuildVersion:		26B118
+Xcode 27.0
+Build version 27A266a
+Apple metal version 32023.921 (metalfe-32023.921.6)
+hw.model: Mac17,14
+hw.memsize: 137438953472
+machdep.cpu.brand_string: Apple M5 Max
+lowpowermode         0
+Total Number of Cores: 40
+Metal Support: Metal 4
+lock=<gpu lock file> frames=<recorded workload frames> lanes=1 rounds=5 first=51 count=150
+frames tree sha256: f2d82424095671ff9daeef73728fd5c0cb0e3d158b4b5053a4bc81a881909cac  -
+Apple metal version 32023.921 (metalfe-32023.921.6)
+Apple metal version 32023.921 (metalfe-32023.921.6)
+Apple metal version 32023.921 (metalfe-32023.921.6)
+Apple metal version 32023.921 (metalfe-32023.921.6)
+== ef
+engine commit (private development history): ef8e80284303a74274516822a4516d1f250845c8
+42d69905a07495514b6b1eb92fc68d76c8137867ca449cce6b95d1acd29e5b8f  uipc.metallib
+125bce835d8c888023375fb3cf290bfc9b7c0d56845d583cbd3432d1f1200377  grid.metallib
+cc9fccecd399f2b1edfa2b553925e2eba34319d31949738b0c4be12c5b6c5848  window
+== order
+engine commit (private development history): f818d8cc688820443caf4a00cb810e5480f9453f
+fa6ce4d007ffae4c0fdf327a5d1c61f4da558d914eb71462e628d56d73cee8ae  uipc.metallib
+490722acbfe47415e4ceb26d189ea00bec6f3d474bf3d88cdc6bdd65c3c833bf  grid.metallib
+e6b09d329311def3e7152e6c54dd8ea25dad5687378e43af9459f8e7a46e86e9  window
+== restrict
+engine commit (private development history): de04a4110ca45feca1fcdefb1f81210360ad6145
+2ef5445e9b9003b33ca2180aec131cf0b7f922122c19cb91f721662eff204323  uipc.metallib
+31c6cb51d8f3f3ac70a7f6d39cbd5ab3329faf1c57af9e3c2d9e8e5a0321efe5  grid.metallib
+e6b09d329311def3e7152e6c54dd8ea25dad5687378e43af9459f8e7a46e86e9  window
+== galerkin4
+engine commit (private development history): c279b0800208e8c36e6fe081be29f578bc94f895
+819c8a93f6a1836920c19a329091c5b7ede7e925e616e1937e75d3c0b3b81873  uipc.metallib
+fe42649f3d7814c07d99ffa0dd85df2703fbe249afe22a93b1444ae1b9b01df6  grid.metallib
+e6b09d329311def3e7152e6c54dd8ea25dad5687378e43af9459f8e7a46e86e9  window
