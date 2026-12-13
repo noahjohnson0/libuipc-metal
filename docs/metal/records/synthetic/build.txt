@@ -1,0 +1,9 @@
+93f3ee24e7b554a4844d72478af89a7496981578
+Apple metal version 32023.921 (metalfe-32023.921.6)
+Apple clang version 21.0.0 (clang-2100.3.34.2)
+shaders: resident_surface -std=metal3.2, others -std=metal3.1, -fno-fast-math; 19 sources
+tools: xcrun -sdk macosx clang++ -std=c++20 -O2 -fobjc-arc -framework Metal -framework Foundation
+9347d07085803cc238029c4d643cbd28cb25d5624cbed93e1d15b2f2e14f46dd  uipc.metallib
+4e911484044a2ebd09ca3a9c7ad9ac4ac7438c1eff162acf1ea30ebe9ebc2cef  grid.metallib
+9f03f52acb88990e279948934e3a05ebcb12e4db136cc37da320d6e067b3dabf  window
+8f11d685fa722a7da34721b5527d40b2c1188ade529551d150e29a96c9e22612  cap_probe

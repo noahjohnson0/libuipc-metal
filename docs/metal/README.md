@@ -65,7 +65,7 @@ the contact counts, the contact incidence and the contact forces.
 
 [`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) checks these properties on the
 public synthetic scene. It passed from a fresh clone of this repository on a Mac Studio
-(M5 Max): [records/synthetic](records/synthetic/gate.log).
+(M5 Max), and the installed package ran the example: [records/synthetic](records/synthetic/gate.log).
 
 **What is not byte-exact, or not verified.** Metal is *not* bitwise equal to CUDA. Its
 reductions run in a different order, and it uses float-float and FP32 arithmetic where

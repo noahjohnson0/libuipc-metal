@@ -41,15 +41,18 @@ has the host details.
 ## Results
 
 Engine build for the Mac rows: this repository's backend sources, whose newest change
-pipelines the masked Galerkin loads (arm `pipe`). On the Mac Studio that arm's
-`uipc.metallib` SHA-256 was `9347d070…` and its `grid.metallib` `4e911484…`. A fresh
-clone of this repository builds both libraries byte for byte
-([`records/synthetic/build.txt`](records/synthetic/build.txt)). The M4 Pro built the same
-change from a development checkout before it was committed (`uipc.metallib` `fc8344f1…`).
-That checkout was not kept. Shader-library bytes differ between the two machines'
-toolchain installs. Every run replayed the same recorded steps, with the same tree hash
-in `machine.txt`, and every lane of every pass matched the recorded outputs on both
-machines. Shaders were built with Xcode 27.0 and Metal 32023.921.
+pipelines the masked Galerkin loads (arm `pipe`). Built from this repository, the shader
+libraries match the timed arm byte for byte on each machine:
+
+| Machine | `uipc.metallib` | `grid.metallib` | Record |
+|---|---|---|---|
+| Mac Studio, macOS 27.2 | `9347d070…` | `4e911484…` | [`synthetic/build.txt`](records/synthetic/build.txt) (fresh clone) |
+| MacBook Pro M4 Pro, macOS 26.7.3 | `fc8344f1…` | `0b9e3d43…` | [`synthetic/build-m4-pro.txt`](records/synthetic/build-m4-pro.txt) |
+
+Both used Xcode 27.0 and Metal 32023.921. The bytes differ between the two machines but
+not between builds on one machine. Every run replayed the same recorded steps, with the
+same tree hash in `machine.txt`, and every lane of every pass matched the recorded outputs
+on both machines.
 
 | Machine | N | Advance steps/s, mean [min, max] | Wall steps/s (see note) | PCG / step |
 |---|---:|---|---:|---:|

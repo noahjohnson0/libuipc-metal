@@ -1,0 +1,13 @@
+[gate 22:29:09] host: 27.2 Apple M5 Max, Apple metal version 32023.921 (metalfe-32023.921.6)
+[gate 22:29:09] source: 93f3ee24e7b554a4844d72478af89a7496981578
+[gate] python 3.12.16 numpy 2.5.5 scipy 1.18.1
+[gate 22:29:09] 1. engine run with frame export
+[gate 22:29:15] 2. hashes against scripts/metal/expected.json
+[gate]    90 ticks match expected.json (public outputs, step outputs, solver counts)
+[gate 22:29:15] 3. batch replay of 90 frames on 1 and 64 lanes
+[gate 22:29:28]    1 lanes: 90 passes, every lane verified
+[gate 22:30:42]    64 lanes: 90 passes, every lane verified
+[gate 22:30:42] 4. overflow regrowth and refusal
+[gate]    90 ticks byte-identical after 15 list regrowths
+[gate]    tick replay matches; 2073 active and 23563 swept candidates overflow 128-entry lists and stop the step
+[gate 22:30:49] PASS (90 ticks)
