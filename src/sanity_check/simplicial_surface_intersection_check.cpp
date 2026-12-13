@@ -9,20 +9,10 @@
 #include <uipc/geometry/utils/intersection.h>
 #include <uipc/builtin/attribute_name.h>
 #include <uipc/common/map.h>
+#include <uipc/common/vector2i_less.h>
 #include <primtive_contact.h>
 
-namespace std
-{
-// Vector2i  set comparison
-template <>
-struct less<uipc::Vector2i>
-{
-    bool operator()(const uipc::Vector2i& lhs, const uipc::Vector2i& rhs) const
-    {
-        return lhs[0] < rhs[0] || (lhs[0] == rhs[0] && lhs[1] < rhs[1]);
-    }
-};
-}  // namespace std
+
 
 namespace uipc::sanity_check
 {
@@ -198,7 +188,7 @@ class SimplicialSurfaceIntersectionCheck final : public SanityChecker
         bool has_intersection = false;
 
         // key: {geo_id_0, geo_id_1}, value: {obj_id_0, obj_id_1}
-        map<Vector2i, Vector2i> intersected_geo_ids;
+        map<Vector2i, Vector2i, Vector2iLess> intersected_geo_ids;
 
         bvh.query(
             edge_aabbs,

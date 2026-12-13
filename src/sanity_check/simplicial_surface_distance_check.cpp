@@ -9,22 +9,12 @@
 #include <uipc/geometry/utils/intersection.h>
 #include <uipc/builtin/attribute_name.h>
 #include <uipc/common/map.h>
+#include <uipc/common/vector2i_less.h>
 #include <uipc/geometry/utils/distance.h>
 #include <uipc/geometry/utils/octree.h>
 #include <primtive_contact.h>
 
-namespace std
-{
-// Vector2i  set comparison
-template <>
-struct less<uipc::Vector2i>
-{
-    bool operator()(const uipc::Vector2i& lhs, const uipc::Vector2i& rhs) const
-    {
-        return lhs[0] < rhs[0] || (lhs[0] == rhs[0] && lhs[1] < rhs[1]);
-    }
-};
-}  // namespace std
+
 
 namespace uipc::sanity_check
 {
@@ -288,8 +278,8 @@ class SimplicialSurfaceDistanceCheck final : public SanityChecker
         bool is_too_close = false;
 
         // key: {geo_id_0, geo_id_1}, value: {obj_id_0, obj_id_1}
-        map<Vector2i, Vector2i> close_geo_ids;
-        map<Vector2i, Vector2>  close_geo_distances;
+        map<Vector2i, Vector2i, Vector2iLess> close_geo_ids;
+        map<Vector2i, Vector2, Vector2iLess>  close_geo_distances;
 
         auto set_geo_distance = [&](const Vector2i& geo_ids, Float D, Float thickness2)
         {

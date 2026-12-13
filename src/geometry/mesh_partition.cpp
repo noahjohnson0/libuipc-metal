@@ -5,6 +5,7 @@
 #include <uipc/common/range.h>
 #include <uipc/common/log.h>
 #include <metis.h>
+#include "metis/partition_random.h"
 #include <set>
 #include <algorithm>
 #include <limits>
@@ -227,5 +228,10 @@ void mesh_partition(SimplicialComplex& sc, SizeT part_max_size)
                               p);
         }
     }
+}
+void mesh_partition_linux_compatible(SimplicialComplex& sc, SizeT part_max_size)
+{
+    detail::ScopedLinuxPartitionRandom use_linux_stream;
+    mesh_partition(sc, part_max_size);
 }
 }  // namespace uipc::geometry

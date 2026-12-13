@@ -7,17 +7,7 @@
 #include <uipc/geometry/attribute_collection.h>
 #include <uipc/builtin/attribute_name.h>
 
-namespace std
-{
-template <>
-struct less<uipc::Vector2i>
-{
-    bool operator()(const uipc::Vector2i& L, const uipc::Vector2i& R) const
-    {
-        return L.x() < R.x() || (L.x() == R.x() && L.y() < R.y());
-    }
-};
-}  // namespace std
+#include <uipc/common/vector2i_less.h>
 
 namespace uipc::core
 {
@@ -190,7 +180,7 @@ class ContactTabular::Impl
     geometry::AttributeCollection m_models;
     SizeT                         m_model_capacity = 1024;
 
-    mutable map<Vector2i, IndexT> m_model_map;
+    mutable map<Vector2i, IndexT, Vector2iLess> m_model_map;
 
     mutable S<geometry::AttributeSlot<Vector2i>> m_topo;
     mutable S<geometry::AttributeSlot<Float>>    m_friction_rates;

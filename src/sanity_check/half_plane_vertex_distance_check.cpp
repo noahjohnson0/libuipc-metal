@@ -12,19 +12,9 @@
 #include <uipc/builtin/geometry_type.h>
 #include <uipc/geometry/utils/distance.h>
 #include <uipc/common/map.h>
+#include <uipc/common/vector2i_less.h>
 
-namespace std
-{
-// Vector2i  set comparison
-template <>
-struct less<uipc::Vector2i>
-{
-    bool operator()(const uipc::Vector2i& lhs, const uipc::Vector2i& rhs) const
-    {
-        return lhs[0] < rhs[0] || (lhs[0] == rhs[0] && lhs[1] < rhs[1]);
-    }
-};
-}  // namespace std
+
 
 namespace uipc::sanity_check
 {
@@ -211,7 +201,7 @@ class HalfPlaneVertexDistanceCheck final : public SanityChecker
         bool too_close = false;
 
         // key: {geo_id_0, geo_id_1}, value: {obj_id_0, obj_id_1}
-        map<Vector2i, Vector2i> close_geo_ids;
+        map<Vector2i, Vector2i, Vector2iLess> close_geo_ids;
 
         vector<IndexT> vertex_too_close(Vs.size(), 0);
 

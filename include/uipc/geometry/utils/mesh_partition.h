@@ -21,4 +21,6 @@ namespace uipc::geometry
  * 
  */
 void UIPC_GEOMETRY_API mesh_partition(SimplicialComplex& sc, SizeT part_max_size);
+// Match the embedded METIS random stream used by the glibc CUDA reference.
+void UIPC_GEOMETRY_API mesh_partition_linux_compatible(SimplicialComplex& sc, SizeT part_max_size);
 }  // namespace uipc::geometry

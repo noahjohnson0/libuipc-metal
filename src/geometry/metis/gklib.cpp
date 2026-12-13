@@ -6,6 +6,7 @@
  * used by METIS_PartGraphKway.
  */
 
+#include "partition_random.h"
 #include "GKlib.h"
 
 #include <chrono>
@@ -1109,18 +1110,28 @@ size_t gk_GetMaxMemoryUsed()
 /*************************************************************************/
 void gk_randinit(uint64_t seed)
 {
-    srand((unsigned int)seed);
+    if(auto* rng = uipc::geometry::detail::partition_random)
+        rng->seed(static_cast<uint32_t>(seed));
+    else
+        srand((unsigned int)seed);
 }
 
 /* Generates a random number from two C-runtime draws. */
 uint64_t gk_randint64(void)
 {
+    if(auto* rng = uipc::geometry::detail::partition_random)
+    {
+        const uint64_t high = rng->next();
+        return (high << 32) | rng->next();
+    }
     return (uint64_t)(((uint64_t)rand()) << 32 | ((uint64_t)rand()));
 }
 
 /* generates a random number on [0, 2^32-1]-interval */
 uint32_t gk_randint32(void)
 {
+    if(auto* rng = uipc::geometry::detail::partition_random)
+        return rng->next();
     return (uint32_t)rand();
 }
 
