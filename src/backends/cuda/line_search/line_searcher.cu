@@ -325,6 +325,13 @@ Float LineSearcher::compute_energy(bool is_initial)
 {
     Timer timer{"Compute Energy"};
 
+    if(is_initial)
+    {
+        discard_energy();
+        if(std::exchange(m_initial_energy_pending, false))
+            CUDA_TOOL_CHECK(cudaEventSynchronize(m_initial_energy_ready));
+    }
+
     // The sum stores the total into a read-back buffer (on the mapped path
     // no copy follows it). A finite total implies finite reporter energies
     // (a NaN or an infinity among the addends makes the sum NaN or
@@ -349,8 +356,9 @@ void LineSearcher::launch_initial_energy()
 {
     Timer timer{"Compute Energy"};
 
-    // A line search that threw before reading its E_0 left it pending; the
-    // copy is complete before this one in stream order.
+    // A line search that threw before reading its E_0 or completing a trial
+    // left them pending; drain them before starting a fresh initial energy.
+    discard_energy();
     if(std::exchange(m_initial_energy_pending, false))
         CUDA_TOOL_CHECK(cudaEventSynchronize(m_initial_energy_ready));
     enqueue_energy(true);
@@ -376,16 +384,13 @@ Float LineSearcher::read_energy(span<const Float> values)
     auto reporter_energies = values.first(reporter_count);
     for(auto&& [energy, reporter] : zip(reporter_energies, reporter_view))
     {
-        UIPC_ASSERT(!std::isnan(energy) && std::isfinite(energy),
-                    "Energy [{}] is {}",
-                    reporter->name(),
-                    energy);
+        const bool energy_ok = !std::isnan(energy) && std::isfinite(energy);
+        UIPC_ASSERT_THROW(energy_ok, "Energy [{}] is {}", reporter->name(), energy);
     }
 
     Float total_energy = values.back();
-    UIPC_ASSERT(!std::isnan(total_energy) && std::isfinite(total_energy),
-                "Total line-search energy is {}",
-                total_energy);
+    const bool total_ok = !std::isnan(total_energy) && std::isfinite(total_energy);
+    UIPC_ASSERT_THROW(total_ok, "Total line-search energy is {}", total_energy);
 
     if(m_report_energy)
     {

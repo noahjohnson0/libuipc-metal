@@ -39,81 +39,215 @@ using FixedBankSoAMap =
 
 namespace fixed_bank_soa_evd_detail
 {
-    template <int N, typename Workspace>
-    UIPC_DEVICE void tridiagonalization_inplace_strided(Workspace& workspace,
-                                                        Vector<Float, N - 1>& hcoeffs)
+    UIPC_DEVICE inline Float fast_hypot(Float a, Float b)
     {
-#pragma unroll
-        for(int step = 0; step < N - 1; ++step)
+        const Float aa = fabs(a);
+        const Float bb = fabs(b);
+        const Float mx = aa > bb ? aa : bb;
+        if(mx == 0.0)
+            return 0.0;
+        if(mx > 1e-150 && mx < 1e150)
+            return sqrt(fma(aa, aa, bb * bb));
+        const Float mn = aa > bb ? bb : aa;
+        const Float r  = mn / mx;
+        return mx * sqrt(fma(r, r, 1.0));
+    }
+
+    UIPC_DEVICE inline void fast_givens(Float x, Float z, Float& c, Float& s)
+    {
+        const Float ax = fabs(x);
+        const Float az = fabs(z);
+        const Float mx = ax > az ? ax : az;
+        if(mx == 0.0)
         {
-            const int remaining = N - step - 1;
-            Float     beta      = 0.0;
-            Float     tau       = 0.0;
-            auto      reflector = workspace.col(step).tail(remaining);
-            reflector.makeHouseholderInPlace(tau, beta);
-            workspace(step + 1, step) = 1.0;
+            c = 1.0;
+            s = 0.0;
+            return;
+        }
+        if(mx > 1e-150 && mx < 1e150)
+        {
+            const Float inv_r = rsqrt(fma(x, x, z * z));
+            c                 = x * inv_r;
+            s                 = -z * inv_r;
+        }
+        else
+        {
+            const Float xs    = x / mx;
+            const Float zs    = z / mx;
+            const Float inv_r = rsqrt(fma(xs, xs, zs * zs));
+            c                 = xs * inv_r;
+            s                 = -zs * inv_r;
+        }
+    }
 
-            Vector<Float, N> work;
-#pragma unroll
-            for(int row = 0; row < N; ++row)
-                work(row) = 0.0;
+    // In-place Householder tridiagonalization using ONLY the strict lower triangle
+    // of `workspace` as input and storing `work[0..remaining-1]` + `hcoeffs[0..N-3]`
+    // in the unused strict upper-triangle row 0 (`workspace(0, 1..N-1)`).
+    // Zero local-memory arrays (`ref`/`work`/`hcoeffs`) are allocated.
+    template <int N, typename Workspace>
+    UIPC_DEVICE void tridiagonalization_inplace_strided(Workspace& workspace)
+    {
+        if constexpr(N <= 2)
+            return;
 
-                // Eigen's self-adjoint matrix-vector product uses a raw-pointer path
-                // that assumes innerStride()==1. Express it through coefficients so
-                // the shared-memory SoA map keeps its non-unit stride.
-#pragma unroll
-            for(int row = 0; row < N; ++row)
+#pragma unroll 1
+        for(int step = 0; step < N - 2; ++step)
+        {
+            const int base      = step + 1;
+            const int remaining = N - base;
+
+            const Float c0      = workspace(base, step);
+            Float       tail_sq = 0.0;
+            for(int i = 1; i < remaining; ++i)
             {
-                if(row < remaining)
+                const Float v = workspace(base + i, step);
+                tail_sq       = fma(v, v, tail_sq);
+            }
+
+            Float beta = c0;
+            Float tau  = 0.0;
+
+            if(tail_sq != 0.0)
+            {
+                const Float norm = sqrt(fma(c0, c0, tail_sq));
+                beta             = c0 >= 0.0 ? -norm : norm;
+                const Float diff = c0 - beta;
+                tau              = -diff / beta;
+                const Float inv  = 1.0 / diff;
+                for(int i = 1; i < remaining; ++i)
+                    workspace(base + i, step) *= inv;
+
+                // Single-pass lower-triangle symmetric matvec: work = A_sub * ref
+                // stored in workspace(0, base + 0 .. base + remaining - 1).
+                // Note ref[0] == 1.0 and ref[i] == workspace(base + i, step) for i >= 1.
                 {
-                    Float sum = 0.0;
-#pragma unroll
-                    for(int col = 0; col < N; ++col)
+                    Float w0 = workspace(base, base);
+                    for(int row = 1; row < remaining; ++row)
                     {
-                        if(col < remaining)
-                        {
-                            const Float a =
-                                row >= col ?
-                                    workspace(step + 1 + row, step + 1 + col) :
-                                    workspace(step + 1 + col, step + 1 + row);
-                            sum += a * reflector(col);
-                        }
+                        const Float a            = workspace(base + row, base);
+                        workspace(0, base + row) = a;
+                        w0 = fma(a, workspace(base + row, step), w0);
                     }
-                    work(row) = tau * sum;
+                    workspace(0, base) = w0;
+                }
+                for(int col = 1; col < remaining; ++col)
+                {
+                    const Float rc = workspace(base + col, step);
+                    Float       wcol =
+                        fma(workspace(base + col, base + col), rc, workspace(0, base + col));
+                    for(int row = col + 1; row < remaining; ++row)
+                    {
+                        const Float a = workspace(base + row, base + col);
+                        workspace(0, base + row) = fma(a, rc, workspace(0, base + row));
+                        wcol = fma(a, workspace(base + row, step), wcol);
+                    }
+                    workspace(0, base + col) = wcol;
+                }
+
+                // work *= tau and dot = work^T * ref
+                const Float w0_scaled = tau * workspace(0, base);
+                Float       dot       = w0_scaled;
+                for(int row = 1; row < remaining; ++row)
+                {
+                    const Float wr           = tau * workspace(0, base + row);
+                    workspace(0, base + row) = wr;
+                    dot = fma(wr, workspace(base + row, step), dot);
+                }
+
+                const Float correction = -0.5 * tau * dot;
+                const Float wc0        = w0_scaled + correction;
+                workspace(0, base)     = wc0;
+                for(int row = 1; row < remaining; ++row)
+                    workspace(0, base + row) = fma(correction,
+                                                   workspace(base + row, step),
+                                                   workspace(0, base + row));
+
+                // Lower-triangle rank-2 update: A_sub -= ref * work^T + work * ref^T
+                workspace(base, base) = fma(-2.0, wc0, workspace(base, base));
+                for(int row = 1; row < remaining; ++row)
+                {
+                    Float a = workspace(base + row, base) - workspace(0, base + row);
+                    a = fma(-wc0, workspace(base + row, step), a);
+                    workspace(base + row, base) = a;
+                }
+                for(int col = 1; col < remaining; ++col)
+                {
+                    const Float rc = workspace(base + col, step);
+                    const Float wc = workspace(0, base + col);
+                    for(int row = col; row < remaining; ++row)
+                    {
+                        Float a = workspace(base + row, base + col);
+                        a       = fma(-rc, workspace(0, base + row), a);
+                        a       = fma(-wc, workspace(base + row, step), a);
+                        workspace(base + row, base + col) = a;
+                    }
                 }
             }
 
-            Float dot = 0.0;
-#pragma unroll
-            for(int row = 0; row < N; ++row)
-                if(row < remaining)
-                    dot += work(row) * reflector(row);
-            const Float correction = -0.5 * tau * dot;
-#pragma unroll
-            for(int row = 0; row < N; ++row)
-                if(row < remaining)
-                    work(row) += correction * reflector(row);
+            workspace(base, step) = beta;
+            workspace(0, base) = tau;  // hcoeffs[step], safe from later steps (base' > base)
+        }
+    }
 
-                    // The same applies to Eigen's lower rank-2 update.
-#pragma unroll
-            for(int col = 0; col < N; ++col)
+    template <int N, typename Workspace>
+    UIPC_DEVICE void accumulate_householder_q_strided(Workspace& workspace)
+    {
+        if constexpr(N == 1)
+        {
+            workspace(0, 0) = 1.0;
+            return;
+        }
+        if constexpr(N == 2)
+        {
+            workspace(0, 0) = 1.0;
+            workspace(1, 0) = 0.0;
+            workspace(0, 1) = 0.0;
+            workspace(1, 1) = 1.0;
+            return;
+        }
+
+        workspace(N - 1, N - 1) = 1.0;
+
+#pragma unroll 1
+        for(int step = N - 3; step >= 0; --step)
+        {
+            const int   base      = step + 1;
+            const int   remaining = N - base;
+            const Float tau       = workspace(0, base);
+
+            if(tau != 0.0)
             {
-                if(col < remaining)
+                for(int col = base + 1; col < N; ++col)
                 {
-#pragma unroll
-                    for(int row = 0; row < N; ++row)
-                    {
-                        if(row >= col && row < remaining)
-                        {
-                            workspace(step + 1 + row, step + 1 + col) -=
-                                reflector(col) * work(row) + work(col) * reflector(row);
-                        }
-                    }
+                    Float dot = 0.0;
+                    for(int i = 1; i < remaining; ++i)
+                        dot = fma(workspace(base + i, step), workspace(base + i, col), dot);
+                    const Float tdot     = tau * dot;
+                    workspace(base, col) = -tdot;
+                    for(int i = 1; i < remaining; ++i)
+                        workspace(base + i, col) =
+                            fma(-tdot, workspace(base + i, step), workspace(base + i, col));
                 }
-            }
 
-            workspace(step + 1, step) = beta;
-            hcoeffs(step)             = tau;
+                workspace(base, base) = 1.0 - tau;
+                for(int i = 1; i < remaining; ++i)
+                    workspace(base + i, base) = -tau * workspace(base + i, step);
+            }
+            else
+            {
+                for(int col = base + 1; col < N; ++col)
+                    workspace(base, col) = 0.0;
+                workspace(base, base) = 1.0;
+                for(int i = 1; i < remaining; ++i)
+                    workspace(base + i, base) = 0.0;
+            }
+        }
+
+        workspace(0, 0) = 1.0;
+        for(int i = 1; i < N; ++i)
+        {
+            workspace(i, 0) = 0.0;
+            workspace(0, i) = 0.0;
         }
     }
 
@@ -124,15 +258,15 @@ namespace fixed_bank_soa_evd_detail
                                                  int                   end,
                                                  Workspace&            q)
     {
-        Float td = (diag(end - 1) - diag(end)) * 0.5;
-        Float e  = subdiag(end - 1);
-        Float mu = diag(end);
+        const Float td = (diag(end - 1) - diag(end)) * 0.5;
+        const Float e  = subdiag(end - 1);
+        Float       mu = diag(end);
         if(td == 0.0)
-            mu -= Eigen::numext::abs(e);
+            mu -= fabs(e);
         else if(e != 0.0)
         {
-            const Float e2 = Eigen::numext::abs2(e);
-            const Float h  = Eigen::numext::hypot(td, e);
+            const Float e2 = e * e;
+            const Float h  = fast_hypot(td, e);
             if(e2 == 0.0)
                 mu -= e / ((td + (td > 0.0 ? h : -h)) / e);
             else
@@ -143,31 +277,42 @@ namespace fixed_bank_soa_evd_detail
         Float z = subdiag(start);
         for(int k = start; k < end && z != 0.0; ++k)
         {
-            Eigen::JacobiRotation<Float> rotation;
-            rotation.makeGivens(x, z);
+            Float c;
+            Float s;
+            fast_givens(x, z, c, s);
 
-            const Float sdk = rotation.s() * diag(k) + rotation.c() * subdiag(k);
-            const Float dkp1 = rotation.s() * subdiag(k) + rotation.c() * diag(k + 1);
-            diag(k) =
-                rotation.c() * (rotation.c() * diag(k) - rotation.s() * subdiag(k))
-                - rotation.s() * (rotation.c() * subdiag(k) - rotation.s() * diag(k + 1));
-            diag(k + 1) = rotation.s() * sdk + rotation.c() * dkp1;
-            subdiag(k)  = rotation.c() * sdk - rotation.s() * dkp1;
+            const Float dk   = diag(k);
+            const Float dk1  = diag(k + 1);
+            const Float sk   = subdiag(k);
+            const Float sdk  = fma(s, dk, c * sk);
+            const Float dkp1 = fma(s, sk, c * dk1);
+            diag(k)     = c * fma(c, dk, -s * sk) - s * fma(c, sk, -s * dk1);
+            diag(k + 1) = fma(s, sdk, c * dkp1);
+            const Float new_sk = fma(c, sdk, -s * dkp1);
+            subdiag(k)         = new_sk;
 
             if(k > start)
-                subdiag(k - 1) = rotation.c() * subdiag(k - 1) - rotation.s() * z;
+                subdiag(k - 1) = fma(c, subdiag(k - 1), -s * z);
 
-            x = subdiag(k);
+            x = new_sk;
             if(k < end - 1)
             {
-                z              = -rotation.s() * subdiag(k + 1);
-                subdiag(k + 1) = rotation.c() * subdiag(k + 1);
+                const Float sk1 = subdiag(k + 1);
+                z               = -s * sk1;
+                subdiag(k + 1)  = c * sk1;
             }
-            q.applyOnTheRight(k, k + 1, rotation);
+#pragma unroll
+            for(int row = 0; row < N; ++row)
+            {
+                const Float qk   = q(row, k);
+                const Float qkp1 = q(row, k + 1);
+                q(row, k)        = fma(c, qk, -s * qkp1);
+                q(row, k + 1)    = fma(s, qk, c * qkp1);
+            }
         }
     }
 
-    template <int N, typename Workspace>
+    template <int N, bool SortEigenvalues, typename Workspace>
     UIPC_DEVICE Eigen::ComputationInfo compute_from_tridiagonal_strided(
         Vector<Float, N>& diag, Vector<Float, N - 1>& subdiag, Workspace& q)
     {
@@ -182,13 +327,12 @@ namespace fixed_bank_soa_evd_detail
         {
             for(int i = start; i < end; ++i)
             {
-                if(Eigen::numext::abs(subdiag(i)) < ConsiderAsZero)
+                if(fabs(subdiag(i)) < ConsiderAsZero)
                     subdiag(i) = 0.0;
                 else
                 {
                     const Float scaled_subdiag = PrecisionInverse * subdiag(i);
-                    if(scaled_subdiag * scaled_subdiag
-                       <= Eigen::numext::abs(diag(i)) + Eigen::numext::abs(diag(i + 1)))
+                    if(scaled_subdiag * scaled_subdiag <= fabs(diag(i)) + fabs(diag(i + 1)))
                         subdiag(i) = 0.0;
                 }
             }
@@ -203,31 +347,68 @@ namespace fixed_bank_soa_evd_detail
             start = end - 1;
             while(start > 0 && subdiag(start - 1) != 0.0)
                 --start;
+
+            // Exact one-shot closed-form symmetric 2x2 diagonalization when the
+            // active unreduced block has size 2 (avoids 2-3 QR sweeps + shifts).
+            if(start == end - 1)
+            {
+                const Float a     = diag(start);
+                const Float d     = diag(end);
+                const Float b     = subdiag(start);
+                const Float td    = (d - a) * 0.5;
+                const Float h     = fast_hypot(td, b);
+                const Float denom = td >= 0.0 ? (td + h) : (td - h);
+                const Float t     = (denom != 0.0) ? (b / denom) : 0.0;
+                const Float c     = rsqrt(fma(t, t, 1.0));
+                const Float s     = t * c;
+                diag(start)       = fma(-t, b, a);
+                diag(end)         = fma(t, b, d);
+                subdiag(start)    = 0.0;
+#pragma unroll
+                for(int row = 0; row < N; ++row)
+                {
+                    const Float q0 = q(row, start);
+                    const Float q1 = q(row, end);
+                    q(row, start)  = fma(c, q0, -s * q1);
+                    q(row, end)    = fma(s, q0, c * q1);
+                }
+                end = start - 1;
+                continue;
+            }
+
             tridiagonal_qr_step_strided<N>(diag, subdiag, start, end, q);
         }
 
         const Eigen::ComputationInfo info =
             iter <= MaxIterations * N ? Eigen::Success : Eigen::NoConvergence;
-        if(info == Eigen::Success)
+        if constexpr(SortEigenvalues)
         {
-            for(int i = 0; i < N - 1; ++i)
+            if(info == Eigen::Success)
             {
-                int   selected = i;
-                Float value    = diag(i);
-                for(int j = i + 1; j < N; ++j)
+                for(int i = 0; i < N - 1; ++i)
                 {
-                    if(diag(j) < value)
+                    int   selected = i;
+                    Float value    = diag(i);
+                    for(int j = i + 1; j < N; ++j)
                     {
-                        value    = diag(j);
-                        selected = j;
+                        if(diag(j) < value)
+                        {
+                            value    = diag(j);
+                            selected = j;
+                        }
                     }
-                }
-                if(selected != i)
-                {
-                    const Float temporary = diag(i);
-                    diag(i)               = diag(selected);
-                    diag(selected)        = temporary;
-                    q.col(i).swap(q.col(selected));
+                    if(selected != i)
+                    {
+                        const Float temporary = diag(i);
+                        diag(i)               = diag(selected);
+                        diag(selected)        = temporary;
+                        for(int row = 0; row < N; ++row)
+                        {
+                            const Float tmp  = q(row, i);
+                            q(row, i)        = q(row, selected);
+                            q(row, selected) = tmp;
+                        }
+                    }
                 }
             }
         }
@@ -235,37 +416,61 @@ namespace fixed_bank_soa_evd_detail
     }
 }  // namespace fixed_bank_soa_evd_detail
 
-template <int N, typename Workspace>
+template <int N, bool SortEigenvalues = true, typename Workspace>
 UIPC_DEVICE bool selfadjoint_evd_fixed_bank_shared(Workspace& eigen_vectors,
                                                    Vector<Float, N>& eigen_values)
 {
     Vector<Float, N - 1> subdiag;
-    Vector<Float, N - 1> hcoeffs;
 
     // SelfAdjointEigenSolver treats only the lower triangle as authoritative.
-    for(int row = 0; row < N; ++row)
-        for(int col = row + 1; col < N; ++col)
-            eigen_vectors(row, col) = 0.0;
-
-    Float scale = eigen_vectors.cwiseAbs().maxCoeff();
+    Float scale    = 0.0;
+    bool  all_zero = true;
+    bool  bad      = false;
+    for(int col = 0; col < N; ++col)
+    {
+        for(int row = col; row < N; ++row)
+        {
+            const Float a = fabs(eigen_vectors(row, col));
+            if(!isfinite(a))
+                bad = true;
+            if(a != 0.0)
+                all_zero = false;
+            if(a > scale)
+                scale = a;
+        }
+    }
+    if(bad || all_zero)
+    {
+        eigen_values.setZero();
+        for(int col = 0; col < N; ++col)
+            for(int row = 0; row < N; ++row)
+                eigen_vectors(row, col) = (row == col) ? 1.0 : 0.0;
+        return !bad;
+    }
     if(scale == 0.0)
         scale = 1.0;
-    eigen_vectors.template triangularView<Eigen::Lower>() /= scale;
+    else
+    {
+        const Float inv_scale = 1.0 / scale;
+        for(int col = 0; col < N; ++col)
+            for(int row = col; row < N; ++row)
+                eigen_vectors(row, col) *= inv_scale;
+    }
 
-    fixed_bank_soa_evd_detail::tridiagonalization_inplace_strided<N>(eigen_vectors, hcoeffs);
-    eigen_values = eigen_vectors.diagonal();
-    subdiag      = eigen_vectors.template diagonal<-1>();
-    Eigen::HouseholderSequence<Workspace, Vector<Float, N - 1>> householder(eigen_vectors, hcoeffs);
-    eigen_vectors = householder.setLength(N - 1).setShift(1);
+    fixed_bank_soa_evd_detail::tridiagonalization_inplace_strided<N>(eigen_vectors);
+    for(int i = 0; i < N; ++i)
+        eigen_values(i) = eigen_vectors(i, i);
+    for(int i = 0; i < N - 1; ++i)
+        subdiag(i) = eigen_vectors(i + 1, i);
+    fixed_bank_soa_evd_detail::accumulate_householder_q_strided<N>(eigen_vectors);
     const Eigen::ComputationInfo info =
-        fixed_bank_soa_evd_detail::compute_from_tridiagonal_strided<N>(
+        fixed_bank_soa_evd_detail::compute_from_tridiagonal_strided<N, SortEigenvalues>(
             eigen_values, subdiag, eigen_vectors);
 
-    eigen_values *= scale;
     for(int i = 0; i < N; ++i)
     {
-        auto& value = eigen_values(i);
-        value       = value < 0.0 ? 0.0 : value;
+        const Float v   = eigen_values(i) * scale;
+        eigen_values(i) = v < 0.0 ? 0.0 : v;
     }
     return info == Eigen::Success;
 }
@@ -274,7 +479,8 @@ template <int N, typename Workspace, typename Output>
 UIPC_DEVICE bool make_spd_fixed_bank_shared_upper_fma(Workspace& eigen_vectors, Output& projected)
 {
     Vector<Float, N> eigen_values;
-    const bool success = selfadjoint_evd_fixed_bank_shared<N>(eigen_vectors, eigen_values);
+    const bool       success =
+        selfadjoint_evd_fixed_bank_shared<N, false>(eigen_vectors, eigen_values);
 
     for(int row = 0; row < N; ++row)
     {

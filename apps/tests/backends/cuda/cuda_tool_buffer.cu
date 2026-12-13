@@ -26,6 +26,7 @@
 
 #include <cuda_tool/cuda_tool.h>
 #include <cuda_tool/cub.h>
+#include <type_define.h>
 
 #include <app/app.h>
 
@@ -60,6 +61,30 @@ TEST_CASE("cuda_tool DeviceVector growth policies", "[cuda][cuda_tool][buffer]")
         std::vector<int> host;
         values.copy_to(host);
         REQUIRE(host == std::vector<int>(5, 9));
+    }
+
+    SECTION("resize grows geometrically after initial allocation")
+    {
+        DeviceBuffer<int> values;
+        values.resize(4, 1);
+        REQUIRE(values.capacity() == 4);
+
+        values.resize(5, 2);
+        REQUIRE(values.size() == 5);
+        REQUIRE(values.capacity() > 5);
+
+        const auto cap = values.capacity();
+        auto*      ptr = values.data();
+        values.resize(cap);
+        REQUIRE(values.data() == ptr);
+        REQUIRE(values.capacity() == cap);
+
+        std::vector<int> host;
+        values.copy_to(host);
+        REQUIRE(host[0] == 1);
+        REQUIRE(host[3] == 1);
+        REQUIRE(host[4] == 2);
+        REQUIRE(host[5] == 0);
     }
 
     SECTION("discard resize grows from the latest requirement")
@@ -107,6 +132,40 @@ TEST_CASE("cuda_tool DeviceVector growth policies", "[cuda][cuda_tool][buffer]")
         std::vector<int> host;
         values.copy_to(host);
         REQUIRE(host == std::vector<int>(4, 5));
+    }
+
+    SECTION("resize zero-initializes newly expanded Eigen matrix elements")
+    {
+        using uipc::Matrix3x3;
+        DeviceBuffer<Matrix3x3> mats;
+        Matrix3x3               ones = Matrix3x3::Ones();
+        mats.resize(2, ones);
+        mats.resize(1);
+        mats.resize(4);
+
+        std::vector<Matrix3x3> host;
+        mats.copy_to(host);
+        REQUIRE(host.size() == 4);
+        REQUIRE(host[0] == ones);
+        REQUIRE(host[1] == Matrix3x3::Zero());
+        REQUIRE(host[2] == Matrix3x3::Zero());
+        REQUIRE(host[3] == Matrix3x3::Zero());
+    }
+
+    SECTION("DeviceBuffer2D clear and release reset extent")
+    {
+        using uipc::backend::cuda_tool::DeviceBuffer2D;
+        using uipc::backend::cuda_tool::Extent2D;
+        DeviceBuffer2D<int> grid(Extent2D{3, 4});
+        REQUIRE(grid.extent().h == 3);
+        REQUIRE(grid.extent().w == 4);
+        grid.clear();
+        REQUIRE(grid.extent().h == 0);
+        REQUIRE(grid.extent().w == 0);
+        grid.resize(Extent2D{2, 5});
+        grid.release();
+        REQUIRE(grid.extent().h == 0);
+        REQUIRE(grid.extent().w == 0);
     }
 
     SECTION("discard reserve keeps the logical size and requested capacity")
@@ -209,5 +268,84 @@ TEST_CASE("cuda_tool PinnedHostBuffer gathers several read-backs for one synchro
     CUDA_TOOL_CHECK(cudaStreamSynchronize(nullptr));
     REQUIRE(host[5] == 4);
     REQUIRE(host[7] == 4);
+}
+
+TEST_CASE("cuda_tool BufferView constructed from offset CBufferView preserves offset",
+          "[cuda][cuda_tool][buffer]")
+{
+    DeviceBuffer<int>        device;
+    const std::array<int, 8> init = {10, 20, 30, 40, 50, 60, 70, 80};
+    device.copy_from(init.data(), init.size());
+
+    auto csub = device.cview().subview(3, 4);
+    REQUIRE(csub.offset() == 3);
+    REQUIRE(csub.size() == 4);
+
+    uipc::backend::cuda_tool::BufferView<int> rw{csub};
+    REQUIRE(rw.data() == csub.data());
+    REQUIRE(rw.size() == 4);
+
+    std::array<int, 4> out{};
+    rw.copy_to(out.data());
+    REQUIRE(out == std::array<int, 4>{40, 50, 60, 70});
+}
+
+TEST_CASE("cuda_tool DeviceVector pool reuse preserves contents across growth and side streams",
+          "[cuda][cuda_tool][buffer]")
+{
+    using uipc::backend::cuda_tool::SideStream;
+    using uipc::backend::cuda_tool::trim_device_buffer_pool;
+
+    // Repeated growth/release/copy_from cycles exercise the event-gated pool
+    // and verify amortized resize + discard copy_from preserve exact values.
+    DeviceBuffer<int> a;
+    DeviceBuffer<int> b;
+    for(int round = 1; round <= 8; ++round)
+    {
+        const size_t     n = static_cast<size_t>(round) * 512;
+        std::vector<int> src(n);
+        for(size_t i = 0; i < n; ++i)
+            src[i] = round * 10000 + static_cast<int>(i);
+
+        a.copy_from(src.data(), src.size());
+        b.copy_from(a);
+
+        // Grow while preserving prefix
+        const size_t grown = n + 300;
+        b.resize(grown, -round);
+
+        std::vector<int> host;
+        b.copy_to(host);
+        REQUIRE(host.size() == grown);
+        for(size_t i = 0; i < n; ++i)
+            REQUIRE(host[i] == src[i]);
+        for(size_t i = n; i < grown; ++i)
+            REQUIRE(host[i] == -round);
+
+        a.release();
+        b.release();
+    }
+
+    // Recycled pooled buffer must be immediately usable from a SideStream
+    // forked via fork_marked() (marked before the allocation).
+    SideStream        side;
+    DeviceBuffer<int> recycled;
+    recycled.resize(1024, 11);
+    CUDA_TOOL_CHECK(cudaStreamSynchronize(nullptr));
+    recycled.release();
+    CUDA_TOOL_CHECK(cudaStreamSynchronize(nullptr));
+
+    side.mark();
+    recycled.resize_discard(1024);
+    cudaStream_t s = side.fork_marked();
+    recycled.fill(42, s);
+    side.join();
+
+    std::vector<int> host;
+    recycled.copy_to(host);
+    REQUIRE(host == std::vector<int>(1024, 42));
+
+    recycled.release();
+    trim_device_buffer_pool();
 }
 }  // namespace

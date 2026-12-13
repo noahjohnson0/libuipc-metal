@@ -9,21 +9,37 @@ using namespace uipc::core;
 PyWorld::PyWorld(py::module& m)
 {
     auto class_World = py::class_<World, S<World>>(
-        m, "World", R"(World class representing the simulation world that manages scenes and simulation state.)");
+        m, "World", py::dynamic_attr(), R"(World class representing the simulation world that manages scenes and simulation state.)");
 
     class_World.def(py::init<Engine&>(),
                     py::arg("engine"),
+                    py::keep_alive<1, 2>(),
                     R"(Create a world with an engine.
 Args:
     engine: Engine instance to use.)");
 
-    class_World.def("init",
-                    &World::init,
-                    py::arg("scene"),
-                    py::call_guard<py::gil_scoped_release>(),
-                    R"(Initialize the world with a scene.
+    class_World.def(
+        "init",
+        [](World& self, Scene& scene)
+        {
+            {
+                py::gil_scoped_release release;
+                self.init(scene);
+            }
+            // Keep Python callbacks alive for the native scene
+            // attached to the world, including temporary scenes.
+            if(self.has_scene(scene))
+                py::cast(&self, py::return_value_policy::reference).attr("_scene") =
+                    py::cast(&scene, py::return_value_policy::reference);
+        },
+        py::arg("scene"),
+        R"(Initialize the world with a scene.
 Args:
     scene: Scene to initialize the world with.)");
+    class_World.def("has_scene",
+                    &World::has_scene,
+                    py::arg("scene"),
+                    R"(Return whether this world is attached to the given scene.)");
     class_World.def("advance",
                     &World::advance,
                     py::call_guard<py::gil_scoped_release>(),

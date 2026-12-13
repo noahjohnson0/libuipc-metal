@@ -52,6 +52,84 @@
 
 namespace uipc::backend::cuda
 {
+namespace
+{
+    __global__ void GlobalLinearSystem_select_dofs_kernel(
+        cuda_tool::BufferView<Float>       selected,
+        cuda_tool::CBufferView<IndexT>     indices,
+        cuda_tool::CDenseVectorView<Float> state)
+    {
+        const auto i = blockIdx.x * blockDim.x + threadIdx.x;
+        if(i >= indices.size())
+            return;
+        const auto index = indices(i);
+        UIPC_KERNEL_ASSERT(index >= 0 && index < state.size(),
+                           "Selected DoF %d is outside [0, %d)",
+                           index,
+                           state.size());
+        selected(i) = state(index);
+    }
+}  // namespace
+
+void GlobalLinearSystem::collect_dofs(cuda_tool::BufferView<Float>   selected,
+                                      cuda_tool::CBufferView<IndexT> indices)
+{
+    UIPC_ASSERT(selected.size() == indices.size(), "Selected DoF size mismatch");
+    m_impl.selected_state.resize(m_impl.x.size());
+    const auto offsets = m_impl.diag_dof_offsets_counts.offsets();
+    const auto counts  = m_impl.diag_dof_offsets_counts.counts();
+    for(auto&& [i, subsystem] : enumerate(m_impl.diag_subsystems.view()))
+    {
+        CurrentDofInfo info;
+        info.m_dofs = m_impl.selected_state.view().subview(offsets[i], counts[i]);
+        subsystem->report_dofs(info);
+    }
+    if(indices.size())
+    {
+        auto kernel = GlobalLinearSystem_select_dofs_kernel;
+        kernel<<<cuda_tool::best_grid_dim(indices.size(), kernel), cuda_tool::best_block_dim(kernel)>>>(
+            selected, indices, m_impl.selected_state.cview());
+    }
+}
+
+void GlobalLinearSystem::prepare_adjoint_system()
+{
+    m_impl.build_linear_system();
+}
+
+GlobalLinearSystem::AdjointInitialMeasure GlobalLinearSystem::solve_adjoint_variable(
+    cuda_tool::DenseVectorView<Float> lambda, cuda_tool::CDenseVectorView<Float> rhs)
+{
+    UIPC_ASSERT(lambda.size() == dof_count() && rhs.size() == dof_count(),
+                "Adjoint dimensions do not match the current frame");
+    if(m_impl.empty_system)
+        return {.provided = true, .pending = false, .value = 0};
+    UIPC_ASSERT(m_impl.iterative_solver, "An iterative solver is required for adjoints");
+    SolvingInfo info{&m_impl};
+    info.m_b                              = rhs;
+    info.m_x                              = lambda;
+    info.m_require_nonnegative_initial_rz = true;
+    const auto& config                    = world().scene().config();
+    info.m_tolerance_override =
+        config.find<Float>("diff_sim/linear_system/tol_rate")->view()[0];
+    info.m_iteration_limit_override =
+        config.find<IndexT>("diff_sim/linear_system/max_iter")->view()[0];
+    info.m_graph_mode_override =
+        config.find<IndexT>("diff_sim/linear_system/use_cuda_graph")->view()[0];
+    m_impl.iterative_solver->solve(info);
+    if(info.has_initial_rz_pending())
+        return {.provided = true, .pending = true, .value = 0};
+    if(info.has_initial_rz())
+        return {.provided = true, .pending = false, .value = info.initial_rz()};
+    return {};
+}
+
+Float GlobalLinearSystem::pending_adjoint_initial_rz()
+{
+    UIPC_ASSERT(m_impl.iterative_solver, "An iterative solver is required for adjoints");
+    return m_impl.iterative_solver->pending_initial_rz();
+}
+
 REGISTER_SIM_SYSTEM(GlobalLinearSystem);
 
 GlobalLinearSystem::~GlobalLinearSystem()
@@ -155,7 +233,8 @@ namespace
         cuda_tool::Dense<Float>               rz_new,
         cuda_tool::CDense<IndexT>             converged)
     {
-        const int body_blocks = (int)block12.diag_inv.size();
+        const int body_blocks =
+            ((int)block12.diag_inv.size() + FusedPcgBlock12PerBlock - 1) / FusedPcgBlock12PerBlock;
         if((int)blockIdx.x < body_blocks)
             fused_pcg_block12_update_apply_dot(blockIdx.x,
                                                block12.diag_inv,
@@ -250,9 +329,11 @@ void launch_fused_pcg_block_diag_update_apply_dot(
                 block12.diag_inv.size(),
                 block3.diag_inv.size());
 
+    const int body_blocks =
+        (int)((block12.diag_inv.size() + FusedPcgBlock12PerBlock - 1) / FusedPcgBlock12PerBlock);
     const int vertex_blocks =
         (int)((block3.diag_inv.size() + FusedPcgBlockDiagThreads - 1) / FusedPcgBlockDiagThreads);
-    const int grid_size = (int)block12.diag_inv.size() + vertex_blocks;
+    const int grid_size = body_blocks + vertex_blocks;
     if(grid_size > 0)
     {
         fused_pcg_block_diag_update_apply_dot_kernel<<<grid_size, FusedPcgBlockDiagThreads, 0, stream>>>(
@@ -360,10 +441,6 @@ void GlobalLinearSystem::solve(bool defer_retrieve)
 
     if(m_impl.empty_system) [[unlikely]]
         return;
-
-    logger::info("GlobalLinearSystem has {} DoFs, Unique Triplet Count: {}",
-                 m_impl.b.size(),
-                 m_impl.bcoo_A.triplet_count());
 
     if(m_impl.need_debug_dump) [[unlikely]]
         _dump_A_b();
@@ -771,7 +848,7 @@ bool GlobalLinearSystem::Impl::_update_subsystem_extent()
 
     if(triplet_A.triplet_capacity() < total_triplet)
     {
-        auto reserve_count = total_triplet * reserve_ratio;
+        auto reserve_count = static_cast<SizeT>(total_triplet * reserve_ratio) + 64;
         if(in_place_written)
         {
             // keep the in-place prefix (the first triplets): copy it once
@@ -831,7 +908,7 @@ void GlobalLinearSystem::Impl::_assemble_late()
         // keep the other blocks: copy them once they are written
         wait_in_place();
         assembly_streams.join();
-        auto reserve_count = total * reserve_ratio;
+        auto reserve_count = static_cast<SizeT>(total * reserve_ratio) + 64;
         triplet_A.reserve_triplets(reserve_count);
         bcoo_A.reserve_triplets_discard(reserve_count);
         assembly_streams.fork();
@@ -1387,11 +1464,14 @@ void GlobalLinearSystem::Impl::compute_gradient(ComputeGradientInfo& info)
     }
 
     // assemble gradient only
+    auto diag_dof_counts  = diag_dof_offsets_counts.counts();
+    auto diag_dof_offsets = diag_dof_offsets_counts.offsets();
     for(auto&& [i, diag_subsystem] : enumerate(diag_subsystem_view))
     {
         DiagInfo diag_info{this};
-        diag_info.m_index           = diag_subsystem->m_index;
-        diag_info.m_gradients       = info.m_gradients;
+        diag_info.m_index = diag_subsystem->m_index;
+        diag_info.m_gradients =
+            info.m_gradients.subview(diag_dof_offsets[i], diag_dof_counts[i]);
         diag_info.m_hessians        = TripletMatrixView{};
         diag_info.m_gradient_only   = true;
         diag_info.m_component_flags = info.m_flags;
@@ -1454,7 +1534,7 @@ auto GlobalLinearSystem::PrelaunchInfo::in_place_hessians(SizeT count) -> Triple
     // reallocation synchronizes), and the global extent update keeps the
     // prefix when it grows the matrix after this.
     if(I.triplet_A.triplet_capacity() < count)
-        I.triplet_A.reserve_triplets_discard(count * I.reserve_ratio);
+        I.triplet_A.reserve_triplets_discard(static_cast<SizeT>(count * I.reserve_ratio) + 64);
     if(I.triplet_A.triplet_count() < count)
         I.triplet_A.resize_triplets_discard(count);
     I.in_place_written = true;

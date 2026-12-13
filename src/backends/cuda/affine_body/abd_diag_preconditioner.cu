@@ -243,7 +243,7 @@ void launch_fused_pcg_abd_update_apply_dot(cuda_tool::CBufferView<Matrix12x12> d
                 x.size(),
                 diag_inv.size());
 
-    const int grid_size = (int)diag_inv.size();
+    const int grid_size = ((int)diag_inv.size() + FusedPcgBlock12PerBlock - 1) / FusedPcgBlock12PerBlock;
     if(grid_size > 0)
     {
         abd_diag_preconditioner_fused_pcg_kernel<<<grid_size, FusedPcgBlockDiagThreads, 0, stream>>>(
@@ -295,8 +295,9 @@ class ABDDiagPreconditioner final : public LocalPreconditioner
         int n = (int)diag_inv.size();
         if(n > 0)
         {
-            auto k = abd_diag_preconditioner_do_apply_kernel;
-            k<<<cuda_tool::best_grid_dim(n, k), cuda_tool::best_block_dim(k), 0, info.stream()>>>(
+            constexpr int block_dim = 32;
+            const int     grid      = (n + block_dim - 1) / block_dim;
+            abd_diag_preconditioner_do_apply_kernel<<<grid, block_dim, 0, info.stream()>>>(
                 info.r(), info.z(), converged.cviewer(), diag_inv.view(), n);
         }
     }

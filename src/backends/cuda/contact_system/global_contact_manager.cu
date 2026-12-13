@@ -393,7 +393,7 @@ void GlobalContactManager::Impl::_build_contact_tabular(WorldVisitor& world)
 
     // if no contact model is defined, then take the default one
     // so it can be on or off, depending on the default_model setting
-    h_contact_mask_tabular.resize(N * N, enabled_view[0]);
+    h_contact_mask_tabular.assign(N * N, enabled_view[0]);
 
     auto mask_map = Eigen::Map<MaskMatrix>(h_contact_mask_tabular.data(), N, N);
 
@@ -428,7 +428,9 @@ void GlobalContactManager::Impl::_build_contact_tabular(WorldVisitor& world)
         default_kappa = std::clamp(default_kappa, min_kappa, max_kappa);
     }
 
-    h_contact_tabular.resize(
+    // Rebuild inherited entries too: resize() preserves their old defaults
+    // when an optimization step changes coefficients but not the table size.
+    h_contact_tabular.assign(
         N * N, ContactCoeff{.kappa = default_kappa, .mu = friction_rate_view[0]});
 
     // set the defined contact model
@@ -476,6 +478,7 @@ void GlobalContactManager::Impl::_build_contact_tabular(WorldVisitor& world)
 
     contact_mask_tabular.resize(cuda_tool::Extent2D{N, N});
     contact_mask_tabular.view().copy_from(h_contact_mask_tabular.data());
+    ++contact_tabular_version;
 }
 
 void GlobalContactManager::Impl::_build_subscene_tabular(WorldVisitor& world)

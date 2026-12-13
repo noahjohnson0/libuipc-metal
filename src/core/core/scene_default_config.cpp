@@ -183,7 +183,7 @@ static SceneConfigContract make_scene_config_contract()
     add("line_search/max_iter",
         IndexT{8},
         "integer",
-        "Maximum backtracking iterations per Newton step.",
+        "IPC trial budget or AL-IPC backtracking budget per Newton step. Both retain the final trial on exhaustion.",
         {"src/backends/cuda/line_search"},
         Json{{"minimum", 1}});
     add("line_search/report_energy",
@@ -351,6 +351,24 @@ static SceneConfigContract make_scene_config_contract()
         "Initialize differentiable-simulation state.",
         {"src/core/core/diff_sim.cpp", "src/backends/cuda"},
         flag);
+    add("diff_sim/linear_system/tol_rate",
+        Float{1e-14},
+        "number",
+        "Relative preconditioned-residual target for adjoint solves.",
+        {"src/backends/cuda/linear_system/global_linear_system.cu"},
+        Json{{"exclusiveMinimum", 0.0}, {"exclusiveMaximum", 1.0}});
+    add("diff_sim/linear_system/max_iter",
+        IndexT{30000},
+        "integer",
+        "Iteration limit for one frame adjoint solve.",
+        {"src/backends/cuda/linear_system/global_linear_system.cu"},
+        Json{{"minimum", 1}});
+    add("diff_sim/linear_system/use_cuda_graph",
+        IndexT{2},
+        "integer",
+        "Adjoint PCG execution: plain kernels, block replay, or conditional CUDA Graph.",
+        {"src/backends/cuda/linear_system/linear_fused_pcg.cu"},
+        Json{{"enum", Json::array({0, 1, 2})}});
 
     add("extras/debug/dump_surface",
         IndexT{0},
@@ -379,7 +397,7 @@ static SceneConfigContract make_scene_config_contract()
     add("extras/strict_mode/enable",
         IndexT{0},
         "integer",
-        "Convert nonlinear and line-search limit warnings into engine errors.",
+        "Report Newton iteration budget exhaustion as an engine error. Line-search limits remain warnings.",
         {"src/backends/cuda/engine"},
         flag);
 

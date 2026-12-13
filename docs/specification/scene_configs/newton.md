@@ -12,12 +12,30 @@ safe-path termination tolerance described below.
 ## One frame, from outside to inside
 
 For each `world.advance()`, the CUDA backend performs a nonlinear solve. A
-Newton iteration assembles the global system, solves it with PCG, limits the
-step for contact, performs backtracking line search, and then asks every active
-tolerance checker whether it converged.
+Newton iteration assembles the global system, solves it with PCG, and
+collects the resulting displacement. Both pipelines use this iteration's
+displacement for the tolerance check.
 
-The line search accepts the first trial whose total energy does not exceed the
-energy at the start of the step, halving the step after each rejected trial.
+IPC limits the step for contact, then halves it until the trial energy is
+at most `E0 + 1e-12 * abs(E0)`, where `E0` is the starting energy. This
+relative allowance covers roundoff near equilibrium and vanishes when
+the starting energy is zero. When the ordinary tolerance checks already
+pass, IPC accepts the first contact-limited step even if rounding masks a
+small energy decrease.
+
+IPC evaluates up to `line_search/max_iter` trials per Newton iteration
+(default 8, minimum 1). If none satisfies the energy test, IPC warns and
+accepts the last finite trial, including its contacts and energy. That
+trial can increase the energy. Its actual step length contributes to
+semi-implicit progress. If the stopping criteria still fail, the next
+Newton iteration starts at the retained position.
+
+Both pipelines report `hit_line_search_limit = true` for the rest of the
+frame, even if the solver subsequently converges. The field
+`last_line_search_alpha` tracks the most recent search's final step length.
+Strict mode leaves this behavior unchanged. It raises an iteration-limit
+error only when Newton exhausts its budget without converging.
+
 With `line_search/cubic_refinement = 1` (default `0`), a step accepted after
 at least one rejection is refined once: the solver evaluates the minimizer of
 the cubic that interpolates the start energy, the energy slope `g.dx` along
@@ -96,11 +114,10 @@ An AL CCD fraction is counted only when it is finite, clamped into `[0, 1]`,
 and greater than `contact/al-ipc/alpha_lower_bound`. A rejected tiny step does
 not create false termination progress.
 
-AL line search evaluates the final configured backtracking trial as well as
-the earlier ones. If every trial fails, it restores the exact recorded start
-point and ends that frame as non-converged; strict mode throws. This recovery
-prevents an energy-increasing trial from turning the next CCD query and active
-set into invalid data.
+AL-IPC first evaluates the full step, then allows up to `line_search/max_iter`
+halvings. When that budget runs out, the solver retains the last finite trial
+for the next inner Newton iteration. The usual outer CCD check still governs
+updates to the collision-free state. Both pipelines reject non-finite energy.
 
 ## Linear solve
 
@@ -169,8 +186,9 @@ When a frame is slow or fails to converge, change one layer at a time:
 6. Increase iteration limits only after understanding why the current limit is
    reached.
 
-For CI and regression scenes, enable `extras/strict_mode/enable` so an exhausted
-Newton or line-search budget becomes a failure instead of a warning.
+For CI and regression scenes, enable `extras/strict_mode/enable` to report
+Newton exhaustion as an error. Inspect `hit_line_search_limit` separately
+when a test needs to detect an exhausted line search.
 
 ## Example: a scale-relative stiff-FEM profile
 

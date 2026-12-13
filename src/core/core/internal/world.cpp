@@ -29,42 +29,41 @@ void World::init(internal::Scene& s)
         return;
     m_scene = s.shared_from_this();
 
-    auto engine = lock(m_engine);
-
-    auto& config = m_scene->config();
-    auto  sanity_check_enable =
-        config.find<IndexT>("sanity_check/enable");
-
-    // 2. Sanity Check Before Init
-    if(sanity_check_enable && sanity_check_enable->view()[0])
+    try
     {
-        m_sanity_checker = uipc::make_shared<SanityChecker>(s, *engine);
-        _sanity_check();
+        auto engine = lock(m_engine);
+        auto sanity_check_enable = m_scene->config().find<IndexT>("sanity_check/enable");
+        if(sanity_check_enable && sanity_check_enable->view()[0])
+        {
+            m_sanity_checker = uipc::make_shared<SanityChecker>(s, *engine);
+            _sanity_check();
+            if(!m_valid)
+                return;
+        }
+        m_scene->init(*this);
+        engine->init(*this);
+        if(engine->status().has_error())
+        {
+            logger::error("Engine has error after init, world becomes invalid.");
+            m_valid = false;
+        }
+        else
+        {
+            m_initialized = true;
+        }
     }
-    if(!m_valid)
+    catch(...)
     {
-        logger::error("World is not valid, skipping init.");
-        return;
-    }
-
-    // 3. Init Scene
-    m_scene->init(*this);
-
-    // 4. Init Engine
-    engine->init(*this);
-
-    if(engine->status().has_error())
-    {
-        logger::error("Engine has error after init, world becomes invalid.");
         m_valid = false;
+        throw;
     }
 }
 
 void World::advance()
 {
-    if(!m_valid)
+    if(!m_scene || !m_valid)
     {
-        logger::error("World is not valid, skipping advance.");
+        logger::error("World is not initialized or valid, skipping advance.");
         return;
     }
 
@@ -81,9 +80,9 @@ void World::advance()
 
 void World::sync()
 {
-    if(!m_valid)
+    if(!m_scene || !m_valid)
     {
-        logger::error("World is not valid, skipping sync.");
+        logger::error("World is not initialized or valid, skipping sync.");
         return;
     }
 
@@ -100,9 +99,9 @@ void World::sync()
 
 void World::retrieve()
 {
-    if(!m_valid)
+    if(!m_scene || !m_valid)
     {
-        logger::error("World is not valid, skipping retrieve.");
+        logger::error("World is not initialized or valid, skipping retrieve.");
         return;
     }
 
@@ -119,9 +118,9 @@ void World::retrieve()
 
 bool World::dump()
 {
-    if(!m_valid)
+    if(!m_scene || !m_valid)
     {
-        logger::error("World is not valid, skipping dump.");
+        logger::error("World is not initialized or valid, skipping dump.");
         return false;
     }
 
@@ -140,19 +139,23 @@ bool World::dump()
 
 bool World::recover(SizeT aim_frame)
 {
-    if(!m_scene)
+    if(!m_scene || !m_initialized)
     {
-        logger::warn("Scene has not been set, skipping recover. Hint: you may call World::init() first.");
-        return false;
-    }
-
-    if(!m_valid)
-    {
-        logger::error("World is not valid, skipping recover.");
+        logger::warn("Scene has not been initialized, skipping recover. Hint: you may call World::init() first.");
         return false;
     }
 
     auto engine = lock(m_engine);
+
+    Json       prev_status;
+    const bool was_invalid = !m_valid;
+    if(was_invalid)
+    {
+        logger::warn("World is invalid, clearing engine status and attempting to recover to frame {}.",
+                     aim_frame);
+        prev_status = engine->status().to_json();
+        engine->status().clear();
+    }
 
     bool success   = engine->recover(aim_frame);
     bool has_error = engine->status().has_error();
@@ -162,13 +165,22 @@ bool World::recover(SizeT aim_frame)
         logger::error("Engine has error after recover, world becomes invalid.");
         m_valid = false;
     }
-
-    if(success && !has_error)
+    else if(success)
     {
+        m_valid = true;
         // if diff_sim is not empty, broadcast parameters
         auto& diff_sim = m_scene->diff_sim();
         if(diff_sim.parameters().size() > 0)
             diff_sim.parameters().broadcast();
+    }
+    else if(was_invalid)
+    {
+        for(const auto& msg : prev_status["infos"])
+            engine->status().push_back(core::EngineStatus::info(msg.get<std::string>()));
+        for(const auto& msg : prev_status["warnings"])
+            engine->status().push_back(core::EngineStatus::warning(msg.get<std::string>()));
+        for(const auto& msg : prev_status["errors"])
+            engine->status().push_back(core::EngineStatus::error(msg.get<std::string>()));
     }
 
     return success && !has_error;
@@ -181,13 +193,11 @@ bool World::is_valid() const
 
 SizeT World::frame() const
 {
-    auto engine = lock(m_engine);
-
-    if(!m_valid)
+    if(!m_scene || !m_valid)
     {
-        logger::error("World is not valid, frame set to 0.");
         return 0;
     }
+    auto engine = lock(m_engine);
     return engine->frame();
 }
 

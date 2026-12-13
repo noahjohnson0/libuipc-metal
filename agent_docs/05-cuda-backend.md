@@ -99,7 +99,28 @@ Pipeline
     └── Update Velocity
 ```
 
-The line search halves `alpha` until the trial energy does not exceed `E0`.
+IPC halves `alpha` until the trial energy is at most `E0 + 1e-12 * abs(E0)`
+unless the ordinary tolerance checks already pass. The relative allowance
+accounts for roundoff in the energy sum near equilibrium. If the search
+exhausts its budget, keep the final trial's DOFs, active contacts and energy.
+Use the actual trial alpha for candidate drift and semi-implicit progress.
+The frame retains `hit_line_search_limit` even if Newton later converges.
+AL-IPC keeps the final backtrack for the next inner iteration and advances
+its collision-free state only through the usual outer CCD update.
+Strict mode promotes only Newton exhaustion to an iteration-limit error.
+
+The 12-tet drop in `94_fem_3d_line_search_exhaustion_continue` checks that
+Newton can continue at impact after the search limit. The Python contact
+export test checks the retained trial's energy and compares the next frame's
+reused contacts with a fresh DCD. `test_solver_history.py` exercises both
+limits together and checks that an unconverged frame blocks the adjoint.
+
+The first IPC iteration overlaps the translation check with the line-search
+prologue. Later iterations use the maximum displacement read for candidate
+reuse. Collecting new displacements invalidates the cached value.
+The reference scene diagonal is computed once at initialization. Empty
+scenes have a zero diagonal. The IPC loop does not rebuild a global box
+on every frame.
 With `line_search/cubic_refinement = 1` (off by default; standard IPC only,
 `LineSearcher` logs a warning under AL-IPC) it refines a backtracked step once: the minimizer of the cubic through `E0`, the slope
 `g.dx` (`GlobalLinearSystem::newton_step_slope()`, `-b.x` of the solved
@@ -120,7 +141,10 @@ segment `x_k -> x_k + alpha*dx_k`, which contains the accepted position, so a
 DCD broad phase there would only repeat it. `step_forward` and the EE/PT
 trajectory leaf predicates form `alpha*dx` with the same non-FMA rounding
 (`utils/step_displacement.h`), so the accepted position lies inside the tested
-swept boxes. Within a frame the trajectory BVH keeps the topology it has at
+swept boxes. The fused and separate builders use `expand_trajectory_box`
+in `filters/trajectory_prefix.h` to cover FP32 endpoint rounding and expand
+each bound outward. This preserves thickness when one coordinate ulp
+exceeds the physical radius. Within a frame the trajectory BVH keeps the topology it has at
 the frame start (each frame's first detect requests a rebuild, which the
 filter honours every eighth time, see below) and is only refitted: a refit
 recomputes every node box from the leaves (and falls
@@ -632,9 +656,19 @@ otherwise disabling the last force would leave stale contributions on the GPU.
 `python/tests/test_external_force.py` covers default activation, soft-constraint
 independence, legacy fallback, and disable/re-enable through both IPC and AL-IPC.
 
+AL-IPC checkpoints save active PH/PT/EE index pairs, multipliers and retention
+counters, plus the non-penetrating positions used by lagged friction.
+`World.recover()` validates the contact history before applying a frame.
+Older AL checkpoints predating this history cannot reproduce continued
+contact and are rejected. The backend publishes a frame manifest after all
+subsystem payloads have been written successfully.
+
 AL-IPC follows a nested solve boundary that must not be collapsed into the IPC
 line search. The unconstrained/penalty iterate may penetrate, so its energy line
-search starts at one without the IPC CFL clamp. A backtracked step continues the
+search starts at one without the IPC CFL clamp. Collect global vertex
+displacements before testing the inner Newton tolerance, since a passing
+check allows the first finite trial even when its energy rises.
+A backtracked step continues the
 same fixed-multiplier inner solve. Only a full step updates the multipliers,
 runs CCD from the last collision-free state to the iterate, and advances that
 safe state by a finite step clamped to `[0, 1]`.

@@ -41,6 +41,9 @@ class BenchmarkManifestTests(unittest.TestCase):
                 "rigid-wrecking-balls",
                 "stiff-gipc-case2",
                 "mas-bunny",
+                "abd-fem-cube-stack",
+                "pinned-cloth",
+                "twisting-bar",
                 "cube-wall-cloth",
             },
         )
@@ -61,7 +64,7 @@ class BenchmarkManifestTests(unittest.TestCase):
 
         for benchmark in registry.values():
             self.assertIn(
-                "libuipc-samples/examples/benchmark_utils.py",
+                "libuipc-samples/examples/forward/benchmark_utils.py",
                 benchmark["requiredPaths"],
             )
         self.assertEqual({entry["tier"] for entry in registry.values()},

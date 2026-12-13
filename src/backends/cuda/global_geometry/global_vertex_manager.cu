@@ -375,6 +375,14 @@ void GlobalVertexManager::Impl::launch_axis_max_displacement(cuda_tool::VarView<
 
 AABB GlobalVertexManager::Impl::compute_vertex_bounding_box()
 {
+    if(positions.size() == 0)
+    {
+        // No geometry contributes a spatial scale. Reducing the two sentinel
+        // values instead would produce an infinite scene diagonal.
+        vertex_bounding_box =
+            AABB{Vector3::Zero().cast<float>(), Vector3::Zero().cast<float>()};
+        return vertex_bounding_box;
+    }
     Float max_float = std::numeric_limits<Float>::max();
     cuda_tool::DeviceReduce()
         .Reduce(positions.data(),
@@ -413,9 +421,9 @@ bool GlobalVertexManager::Impl::dump(DumpInfo& info)
 bool GlobalVertexManager::Impl::try_recover(RecoverInfo& info)
 {
     auto path = info.dump_path(UIPC_RELATIVE_SOURCE_FILE);
-    return dump_positions.load(fmt::format("{}positions.{}", path, info.frame()))  //
+    return dump_positions.load(fmt::format("{}positions.{}", path, info.frame()), positions)  //
            && dump_prev_positions.load(
-               fmt::format("{}prev_positions.{}", path, info.frame()));
+               fmt::format("{}prev_positions.{}", path, info.frame()), prev_positions);
 }
 
 void GlobalVertexManager::Impl::apply_recover(RecoverInfo& info)

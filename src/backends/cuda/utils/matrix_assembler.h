@@ -408,7 +408,7 @@ class TripletMatrixAssembler
         // Reconstruct one PSD block at a time from V*diag(lambda)*V^T and
         // immediately write it. This keeps the eigenvectors intact while
         // avoiding a second full local/shared Hessian.
-        template <typename Eigenvectors, typename Eigenvalues>
+        template <int ActiveCols = N * BlockDim, typename Eigenvectors, typename Eigenvalues>
         UIPC_GENERIC void write_psd_from_eigendecomposition(const Eigen::Vector<IndexT, N>& indices,
                                                             const Eigenvectors& eigenvectors,
                                                             const Eigenvalues& eigenvalues,
@@ -417,6 +417,7 @@ class TripletMatrixAssembler
             static_assert(Eigenvectors::RowsAtCompileTime == N * BlockDim);
             static_assert(Eigenvectors::ColsAtCompileTime == N * BlockDim);
             static_assert(Eigenvalues::RowsAtCompileTime == N * BlockDim);
+            static_assert(ActiveCols > 0 && ActiveCols <= N * BlockDim);
 
             IndexT offset = m_I;
             for(IndexT ii = 0; ii < N; ++ii)
@@ -433,7 +434,7 @@ class TripletMatrixAssembler
                         {
                             T value = T(0);
 #pragma unroll
-                            for(int k = 0; k < N * BlockDim; ++k)
+                            for(int k = 0; k < ActiveCols; ++k)
                             {
                                 const T weighted_col =
                                     eigenvalues(k) * eigenvectors(R * BlockDim + col, k);
@@ -445,6 +446,44 @@ class TripletMatrixAssembler
                     m_assembler.m_triplet(offset++).write(indices(L), indices(R), H);
                 }
             }
+        }
+
+        // Write a single upper-triangle block slot (0 <= slot < N*(N+1)/2) from a
+        // column-major (N*BlockDim)x(N*BlockDim) matrix, allowing one lane per block.
+        UIPC_GENERIC void write_slot_from_col_major(const Eigen::Vector<IndexT, N>& indices,
+                                                    const T* col_major,
+                                                    int      slot)
+        {
+            constexpr int Dim = N * BlockDim;
+            IndexT        ii  = 0;
+            IndexT        jj  = 0;
+            IndexT        rem = slot;
+#pragma unroll
+            for(IndexT r = 0; r < N; ++r)
+            {
+                const IndexT len = N - r;
+                if(rem < len)
+                {
+                    ii = r;
+                    jj = r + rem;
+                    break;
+                }
+                rem -= len;
+            }
+
+            auto [L, R] = upper_LR(indices, ii, jj);
+            ElementMatrix H;
+#pragma unroll
+            for(int col = 0; col < BlockDim; ++col)
+            {
+#pragma unroll
+                for(int row = 0; row < BlockDim; ++row)
+                {
+                    H(row, col) =
+                        col_major[(L * BlockDim + row) + (R * BlockDim + col) * Dim];
+                }
+            }
+            m_assembler.m_triplet(m_I + slot).write(indices(L), indices(R), H);
         }
 
         /**
@@ -574,4 +613,33 @@ class TripletMatrixAssembler
 template <typename T, int BlockDim>
 TripletMatrixAssembler(const cuda_tool::TripletMatrixViewer<T, BlockDim>&)
     -> TripletMatrixAssembler<T, BlockDim>;
+
+template <int N>
+inline UIPC_GENERIC IndexT safe_diff_parm(const Vector<IndexT, N>& diff_parm)
+{
+    IndexT index = -1;
+    for(int i = 0; i < N; ++i)
+    {
+        index = diff_parm(i);
+        if(index >= 0)
+            break;
+    }
+    UIPC_KERNEL_ASSERT(index >= 0, "No diff parameter has index >= 0, why can it happen?");
+    return index;
+}
+
+template <int N>
+inline UIPC_GENERIC IndexT max_diff_parm(const Vector<IndexT, N>& diff_parm)
+{
+    IndexT index = -1;
+    for(int i = 0; i < N; ++i)
+    {
+        if(diff_parm(i) > index)
+        {
+            index = diff_parm(i);
+        }
+    }
+    UIPC_KERNEL_ASSERT(index >= 0, "No diff parameter has index >= 0, why can it happen?");
+    return index;
+}
 }  // namespace uipc::backend::cuda

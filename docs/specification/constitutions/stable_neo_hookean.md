@@ -35,7 +35,9 @@ they must be distinguished from the physical Lamé parameters below.
 
 ### Material inputs and SNK1 calibration
 
-`ElasticModuli.youngs_poisson(E, nu)` first computes the physical 3D parameters
+`ElasticModuli.youngs_poisson(E, nu)` accepts finite $E\geq 0$ and
+$-1<\nu<0.5$, including auxetic materials such as $\nu=-0.5$. It computes
+the physical 3D parameters
 
 $$
 \mu_L=\frac{E}{2(1+\nu)},\qquad
@@ -43,6 +45,15 @@ $$
 $$
 
 $E$, $\lambda_L$ and $\mu_L$ have units Pa; $\nu$ is dimensionless.
+The 3D `youngs_poisson` conversion accepts finite $E\geq 0$ and
+$-1<\nu<0.5$, including auxetic values such as $-0.5$. The plane-stress
+`ElasticModuli2D.youngs_poisson` conversion uses $-1<\nu<1$.
+For `youngs_shear(E, G)`, use finite positive moduli with $E/G<3$ in
+3D or $E/G<4$ in plane stress. A tetrahedron with $E=0$ (or both
+Lamé coefficients zero) retains its mass and has zero elastic energy,
+stress and stiffness. The displayed energy formula with $\mu/\lambda$
+applies to nonzero stiffness. Material optimization still requires a
+positive native $\lambda$ on a tetrahedron with a selected material input.
 The native C++ and Python `StableNeoHookean.apply_to` defaults are
 $E=120000$ Pa, $\nu=0.49$, and mass density $\rho=1000$ kg/m$^3$.
 Blender defaults to $E=100000$ Pa, $\nu=0.49$, and $\rho=200$ kg/m$^3$,
@@ -81,12 +92,9 @@ Serialized tetrahedral `mu`/`lambda` attributes remain raw energy coefficients;
 reapply the constitution from physical moduli to update them. Reapplying replaces
 the coefficients on every tetrahedron, including previously created attributes.
 
-The usual positive-definite isotropic linear-elastic input domain is finite
-$E>0$ and $-1<\nu<0.5$. Native validation is incomplete: it admits nonpositive
-or nonfinite $E$ and invalid $\nu$, and incorrectly rejects $\nu=-0.5$.
-Blender restricts solid inputs to finite positive $E$ and $0\le\nu<0.5$.
-These validation findings remain open and are separate from calibration; see the
-[material audit](../../../agent_docs/14-project-audit.md).
+For a positive-definite isotropic solid, choose $E>0$ in the native domain
+above. Setting $E=0$ produces zero Lamé parameters. The Blender solid-body
+material controls use finite positive $E$ and $0\le\nu<0.5$.
 
 ## Attributes
 

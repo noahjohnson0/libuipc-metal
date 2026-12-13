@@ -8,6 +8,13 @@
 
 ## CMake
 
+The Python binding build checks for `typing_extensions` as well as
+`pybind11_stubgen` and NumPy. Stub generation uses
+`typing_extensions.Buffer` on Python versions that lack `collections.abc.Buffer`.
+When changing native class layouts, rebuild all sources using those classes.
+If Ninja prints localized MSVC include traces without tracking the headers,
+check the dependencies with `ninja -t deps` before reusing the build.
+
 **Options** (root `CMakeLists.txt`): `UIPC_USING_LOCAL_VCPKG`(ON), `UIPC_BUILD_PYBIND`(OFF), `UIPC_BUILD_PYTHON_WHEEL`(OFF), `UIPC_BUILD_EXAMPLES/TESTS/BENCHMARKS`(ON), `UIPC_DEV_MODE`(OFF), `UIPC_WITH_USD_SUPPORT`(OFF), `UIPC_WITH_VDB_SUPPORT`(OFF), `UIPC_WITH_CUDA_BACKEND`(ON, forced OFF on Apple), `UIPC_CUDA_ARCHITECTURES`("native"). WHEEL=ON ⇒ PYBIND=ON. (The C++ GUI has been removed; the `UIPC_BUILD_GUI` option no longer exists.)
 
 **Source glob**: project source globs use `CONFIGURE_DEPENDS`, so normal additions/removals are detected by the generated build. Still inspect the owning CMake/XMake file for explicitly listed sources, optional modules, generated code, or a new subdirectory.
@@ -68,6 +75,10 @@ the unresolved references and defer the failure to load time. Keep the direct
 source attachment, `-rdc=true`, project `src/` include, and final-target backend
 definitions together. The repository contract guards this boundary.
 
+`FrameHistory` uses a host `std::vector` for frame offsets and counts.
+CUDA 12.8 with MSVC 14.44 fails to instantiate the PMR allocator for this
+table. The recorded state and the live snapshot are both CUDA device buffers.
+
 ## Test System
 
 **C++ (Catch2, `apps/tests/`)**: `uipc_add_test(<name>)` produces `uipc_test_<name>`, linked against the `app` utility library (`AssetDir`, etc.):
@@ -114,7 +125,11 @@ ctest --test-dir build --build-config Release --label-regex fast \
 
 **sim_case isolated-process/shard mode**: `python scripts/run_sim_case_isolated.py [--filter '3*'] [--start-from <case>] [--shard-count N --shard-index I] [--timeout 900]` discovers and alphabetically sorts the Catch names, then assigns stable round-robin shards and spawns one process per selected case. `--list-only --manifest <json>` produces a machine-readable selection without running. This remains complementary to the 95-case single-process aggregate, which is required to expose cross-case global-state pollution.
 
-**Verbosity of strict-mode errors**: both the warning for line search exceeding max_iter and the strict exception carry `alpha_last / E0 / E_last / rel_E_increase / ccd_alpha / cfl_alpha` (`advance_ipc.cu`, `advance_al.cu`), used to judge whether it is a real regression or a ULP-level jitter barely crossing the line.
+**Solver diagnostics.** Both pipelines warn and retain the last evaluated
+trial when line search reaches its limit. Inspect `alpha_last`, `E0`,
+`E_last` and `rel_E_increase` in the warning. IPC also reports `ccd_alpha`
+and `cfl_alpha`. Strict mode raises an iteration-limit error only if Newton
+exhausts its own budget without converging.
 
 **Python (pytest)**: `uv run --no-sync pytest python/tests` or `.venv/bin/pytest
 python/tests` runs the portable default (`not example and not cuda`). Use
@@ -130,8 +145,9 @@ benchmark registry. `scripts/run_benchmark.py` validates declared sample/assets,
 canonicalizes tuning environment variables, and launches the implementation in
 the tracked `libuipc-samples` submodule without copying it. The canonical suite
 offers small `anisotropic-cloth-small` (sample 53), standard
-`rigid-wrecking-balls` (6) / `mas-bunny` (89), and stress
-`stiff-gipc-case2` (88) / `cube-wall-cloth` (93) workloads:
+`rigid-wrecking-balls` (6), `mas-bunny` (47), `abd-fem-cube-stack` (48),
+`pinned-cloth` (49), `twisting-bar` (50), and stress
+`stiff-gipc-case2` (46) / `cube-wall-cloth` (51) workloads:
 
 ```bash
 python scripts/run_benchmark.py list
@@ -141,6 +157,9 @@ python scripts/run_benchmark.py run rigid-wrecking-balls --quick
 python scripts/run_benchmark.py run stiff-gipc-case2 --quick
 python scripts/run_benchmark.py run stiff-gipc-case2 --frames 250
 python scripts/run_benchmark.py run mas-bunny --frames 100
+python scripts/run_benchmark.py run abd-fem-cube-stack --frames 100
+python scripts/run_benchmark.py run pinned-cloth --frames 100
+python scripts/run_benchmark.py run twisting-bar --frames 100
 python scripts/run_benchmark.py run cube-wall-cloth --frames 100
 ```
 
@@ -168,6 +187,9 @@ for the worktree command and interpretation limits.
 **Typical sim_case flow** (e.g. `0_abd_gravity.cpp`, `14_fem_3d_ground_contact.cpp`, `37_abd_revolute_joint.cpp`): `Engine{"cuda"}` → configure `Scene::default_config()` (gravity/contact/friction/line_search) → build geometry + `apply_to` constitution → `world.init(scene)` → loop `advance/retrieve` + `SceneIO::write_surface` to export obj each frame. `0_abd_gravity` uses two SECTIONs to compare `ipc` and `al-ipc`.
 
 ## CI / Release
+
+`uipc/common/flag.h` supports both the vcpkg magic_enum 0.9.7 layout and the
+standalone `magic_enum_bitwise.hpp` introduced in 0.10.0, used by XMake.
 
 - `.github/workflows/`: `cmake.yml` (push/PR/manual builds on Win/Ubuntu + CUDA 12.8, followed by the CTest `fast` suite), `xmake.yml` (the same triggers and direct execution of `common`, `core`, and `geometry`), `clang-format.yml` (format check for C++ files changed in a PR, clang-format 18), `repository-contracts.yml` (zero-byte source, constitution C++/Python parity, binding-registration, immutable-action checks, and the complete `scripts/tests/test_*.py` unittest suite), `python-wheels.yml` (cibuildwheel cross-platform PyPI wheels, Win/Linux, Python 3.10–3.14, built with CUDA 12.8, plus a native-binary audit that forbids dynamic CUDA Toolkit libraries), `docs.yml`, `hotfix_publish.yml`. Repository Contracts shallow-initializes only the pinned `libuipc-samples` submodule and runs `run_benchmark.py validate` against its actual inputs without requiring a GPU.
 - `.github/PULL_REQUEST_TEMPLATE.md`: PR review checklist (fast-fail, C++ style, GPU, constitution, build/binding, tests), originating from the review-pr skill.
@@ -200,8 +222,9 @@ excluded from `python-wheels.yml`. The native CMake and xmake workflows also
 ignore `agent_docs/`-only changes. Push, release, and manual publication behavior
 is unchanged: release events still build and validate the full wheel matrix.
 
-`hotfix_publish.yml` is a manual artifact-reuse path and depends on the selected
-workflow artifacts still being retained.
+`hotfix_publish.yml` retries the failed jobs of the specified release run.
+GitHub retains the original event, commit, publication environment and wheel
+verification steps. Successful build jobs' artifacts must still be available.
 
 Docs have three entry points: `python scripts/build_docs.py -o site` and
 `mkdocs serve -f mkdocs-with-api.yaml` include generated API pages, while

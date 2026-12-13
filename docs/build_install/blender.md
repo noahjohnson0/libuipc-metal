@@ -245,7 +245,7 @@ with the table, cloth, bowl and grasped object remain enabled.
 
 For the same four-finger grasp as a focused standalone pyuipc program without
 Blender or baked caches, see
-[`52_robot_hand_grasp_apple`](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/52_robot_hand_grasp_apple).
+[`52_robot_hand_grasp_apple`](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/52_robot_hand_grasp_apple).
 It directly constructs the World, drives the sample-45 URDF links at every
 solver substep, and numerically verifies the free apple's carry and release.
 
@@ -286,9 +286,10 @@ position drives coupled to light cloth. It sets `newton/semi_implicit/enable=0`,
 time steps, materials, contact, pins or damping, and can be substantially slower.
 Changing the profile invalidates the bake; old default-profile caches remain valid.
 
-Sanity and strict solver checks are enabled. Strict mode reports iteration-limit
-failures, but is not itself a tighter convergence tolerance and does not disable
-semi-implicit early termination. The bake result records effective solver
+Sanity and strict solver checks are enabled. Strict mode reports exhausted
+Newton iterations as an error. Line-search exhaustion remains a warning.
+Strict mode preserves the convergence tolerances and semi-implicit
+termination settings. The bake result records effective solver
 settings. With runtimes exposing `Engine.frame_stats()`, `solver_steps.jsonl`
 also records each substep's iteration counts, convergence and line-search limits.
 No new collision or buffer-allocation code is introduced.
@@ -365,7 +366,9 @@ thickness. Refer to [cloth modeling](../tutorial/cloth.md) for the full model.
 
 Ordinary ABD bodies require one closed, connected surface with consistent face winding.
 Driven assemblies may contain several closed components in one rigid link.
-Inward global winding is normalized on export without changing vertex order.
+Export orients each separate outer shell outward while preserving vertex order.
+Nested shells retain their winding relative to their enclosing shell: an inward
+inner boundary subtracts a cavity, and an outward nested solid adds its volume.
 Fixed colliders may be open triangle surfaces and use fixed FEM vertices.
 Duplicate/degenerate triangles, non-manifold edges, loose vertices, invalid
 coordinates, singular transforms, and invalid pin groups are rejected.

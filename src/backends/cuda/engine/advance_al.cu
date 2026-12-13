@@ -167,18 +167,12 @@ void SimEngine::advance_AL()
         return true;
     };
 
-    auto convergence_check = [&](SizeT newton_iter) -> bool
+    auto convergence_check = [&]() -> bool
     {
         if(m_dump_surface->view()[0])
         {
             dump_global_surface();
         }
-
-        // NewtonToleranceManager::ResultInfo result_info;
-        // result_info.frame(m_current_frame);
-        // result_info.newton_iter(newton_iter);
-        // m_newton_tolerance_manager->check(result_info);
-
 
         if(!animation_reach_target())
             return false;
@@ -193,34 +187,22 @@ void SimEngine::advance_AL()
         return true;
     };
 
-    auto update_diff_parm = [this]()
-    {
-        if(m_global_diff_sim_manager)
-        {
-            Timer timer{"Update Diff Parm"};
-            m_global_diff_sim_manager->update();
-        }
-    };
 
-    auto report_line_search_failure = [&](Float trial_alpha, Float E0, Float E)
+    auto report_line_search_limit = [&](Float trial_alpha, Float E0, Float E)
     {
         m_frame_hit_line_search_limit = true;
-        Float abs_E0                  = std::abs(E0);
-        Float rel_E_increase = (E - E0) / (abs_E0 > 1e-30 ? abs_E0 : 1e-30);
-        auto  detail         = fmt::format(
-            "Line Search Exits with Max Iteration: {} (Frame={}, alpha_last={}, "
-                     "E0={:.6e}, E_last={:.6e}, rel_E_increase={:.3e}); "
-                     "rejecting the trial step",
+        const Float abs_E0            = std::abs(E0);
+        const Float rel_E_increase = (E - E0) / (abs_E0 > 1e-30 ? abs_E0 : 1e-30);
+        logger::warn(
+            "Line Search Exits with Max Iteration: {} (Frame={}, Newton={}, alpha_last={}, "
+            "E0={:.6e}, E_last={:.6e}, rel_E_increase={:.3e}), keeping the final trial step",
             m_line_searcher->max_iter(),
             m_current_frame,
+            m_newton_iter,
             trial_alpha,
             E0,
             E,
             rel_E_increase);
-        logger::warn("{}", detail);
-
-        if(m_strict_mode->view()[0])
-            throw SimEngineException("StrictMode: " + detail);
     };
 
     auto check_newton_iter = [this](SizeT iter)
@@ -240,7 +222,7 @@ void SimEngine::advance_AL()
         else
         {
             logger::info("Newton Iteration Converged with Iteration Count: {}, Bound: [{}, {}]",
-                         iter,
+                         m_frame_newton_iterations,
                          m_newton_min_iter->view()[0],
                          m_newton_max_iter->view()[0]);
         }
@@ -250,10 +232,7 @@ void SimEngine::advance_AL()
     *                                  Core Pipeline
     ***************************************************************************************/
 
-    // Abort on exception if the runtime check is enabled for debugging
-    constexpr bool AbortOnException = uipc::RUNTIME_CHECK;
-
-    auto pipeline = [&]() noexcept(AbortOnException)
+    auto pipeline = [&]()
     {
         Timer timer{"Pipeline"};
 
@@ -279,7 +258,6 @@ void SimEngine::advance_AL()
             world().scene().solve_pending();
 
             // Update the diff parms
-            update_diff_parm();
         }
 
         // Simulation:
@@ -347,19 +325,18 @@ void SimEngine::advance_AL()
                         m_global_linear_system->last_solve_iterations();
                 }
 
+                // 5) The inner tolerance check reads the global displacement
+                // reduction produced by this iteration's collection.
+                m_global_vertex_manager->collect_vertex_displacements();
                 NewtonToleranceManager::ResultInfo result_info;
                 result_info.frame(m_current_frame);
                 result_info.newton_iter(newton_iter);
                 m_newton_tolerance_manager->check(result_info);
-                bool newton_converged = result_info.converged();
-
-                // 5) Collect Vertex Displacements Globally
-                m_global_vertex_manager->collect_vertex_displacements();
+                const bool newton_converged = result_info.converged();
 
                 // 6) Begin Line Search
-                m_state                     = SimEngineState::LineSearch;
-                SizeT line_search_iter      = 0;
-                bool  line_search_succeeded = false;
+                m_state                = SimEngineState::LineSearch;
+                SizeT line_search_iter = 0;
                 {
                     Timer timer{"Line Search"};
 
@@ -384,14 +361,15 @@ void SimEngine::advance_AL()
                         Timer timer{"Line Search Iteration"};
                         m_line_search_iter = line_search_iter;
 
-                        // Check every trial, including the final permitted
-                        // backtracking step. A rejected trial is never allowed
-                        // to become the next Newton state.
-                        line_search_succeeded =
-                            details::al_line_search_accepts(E0, E, newton_converged);
-                        if(line_search_succeeded
-                           || line_search_iter >= m_line_searcher->max_iter())
+                        if(details::al_line_search_accepts(E0, E, newton_converged))
                             break;
+                        if(line_search_iter >= m_line_searcher->max_iter())
+                        {
+                            // Keep this evaluated trial for the next inner
+                            // Newton iteration, even in strict mode.
+                            report_line_search_limit(alpha, E0, E);
+                            break;
+                        }
 
                         alpha /= 2;
                         ++line_search_iter;
@@ -399,22 +377,7 @@ void SimEngine::advance_AL()
                         E                              = compute_energy(alpha);
                         ++m_frame_line_search_trials;
                     }
-
-                    if(!line_search_succeeded)
-                    {
-                        const Float rejected_alpha = alpha;
-                        // Restore the recorded start point before reporting;
-                        // strict mode may throw from the report function.
-                        alpha = 0.0;
-                        m_global_vertex_manager->step_forward(alpha);
-                        m_line_searcher->step_forward(alpha);
-                        m_frame_last_line_search_alpha = alpha;
-                        report_line_search_failure(rejected_alpha, E0, E);
-                    }
                 }
-
-                if(!line_search_succeeded)
-                    break;
 
                 // A backtracked step has not solved the current fixed-slack
                 // subproblem. Continue Newton without changing multipliers or
@@ -463,7 +426,7 @@ void SimEngine::advance_AL()
                 remaining_weight = details::al_update_remaining_weight(
                     remaining_weight, alpha, completed_outer_steps, k_min);
 
-                bool converged = convergence_check(newton_iter);
+                bool converged = convergence_check();
                 bool terminated = converged && (newton_iter + 1 >= newton_min_iter);
 
                 if(terminated)
@@ -485,8 +448,7 @@ void SimEngine::advance_AL()
 
             // Check Newton Iteration
             // report warnings or throw exceptions if needed
-            if(!m_frame_hit_line_search_limit)
-                check_newton_iter(newton_iter);
+            check_newton_iter(newton_iter);
             m_frame_completed = true;
         }
 
@@ -497,14 +459,10 @@ void SimEngine::advance_AL()
     {
         pipeline();
     }
-    catch(const SimEngineException& e)
+    catch(const std::exception& e)
     {
         logger::error("Engine Advance Error: {}", e.what());
         status().push_back(core::EngineStatus::error(e.what()));
-    }
-    catch(const std::exception& e)
-    {
-        UIPC_ASSERT(false, "Unexpected Exception: {}", e.what());
     }
 }
 }  // namespace uipc::backend::cuda

@@ -25,6 +25,10 @@
  * limitations under the License.
  */
 
+#include <contact_system/contact_parameter_records.h>
+#include <contact_system/simplex_frictional_contact_diff_dof.h>
+#include <contact_system/simplex_frictional_contact_diff_parm.h>
+#include <contact_system/contact_models/codim_ipc_simplex_diff_friction_function.h>
 #include <contact_system/simplex_frictional_contact.h>
 #include <contact_system/contact_models/codim_ipc_simplex_frictional_contact_function.h>
 #include <contact_system/contact_models/ipc_simplex_frictional_contact_energy.h>
@@ -42,6 +46,596 @@ namespace uipc::backend::cuda
 {
 namespace
 {
+    using namespace cuda_tool;
+    namespace DF  = sym::codim_ipc_diff_friction;
+    namespace CIC = sym::codim_ipc_contact;
+    using namespace sym::codim_ipc_contact;
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9>
+    __global__ void IpcSimplexFrictionalContact_diff_k0_kernel(int      count,
+                                                               Capture0 H,
+                                                               Capture1 table,
+                                                               Capture2 contact_ids,
+                                                               Capture3 PTs,
+                                                               Capture4 Ps,
+                                                               Capture5 prev_Ps,
+                                                               Capture6 thicknesses,
+                                                               Capture7 eps_v,
+                                                               Capture8 d_hats,
+                                                               Capture9 dt)
+    {
+        int i = blockIdx.x * blockDim.x + threadIdx.x;
+        if(i >= count)
+            return;
+
+        const Vector4i& PT = PTs(i);
+        const Float     d_hat =
+            PT_d_hat(d_hats(PT(0)), d_hats(PT(1)), d_hats(PT(2)), d_hats(PT(3)));
+
+        Vector4i cids = {contact_ids(PT[0]),
+                         contact_ids(PT[1]),
+                         contact_ids(PT[2]),
+                         contact_ids(PT[3])};
+
+        auto coeff = PT_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector12 Xn;
+        Xn.template segment<3>(0) = prev_Ps(PT[0]);
+        Xn.template segment<3>(3) = prev_Ps(PT[1]);
+        Xn.template segment<3>(6) = prev_Ps(PT[2]);
+        Xn.template segment<3>(9) = prev_Ps(PT[3]);
+
+        Vector12 X;
+        X.template segment<3>(0) = Ps(PT[0]);
+        X.template segment<3>(3) = Ps(PT[1]);
+        X.template segment<3>(6) = Ps(PT[2]);
+        X.template segment<3>(9) = Ps(PT[3]);
+
+        Float thickness = PT_thickness(thicknesses(PT[0]),
+                                       thicknesses(PT[1]),
+                                       thicknesses(PT[2]),
+                                       thicknesses(PT[3]));
+
+        Float dt2    = dt * dt;
+        Float eps_vh = eps_v * dt;
+
+        Matrix12x12 pGpXn = DF::PT_pGpXn(kappa, mu, eps_vh, d_hat, thickness, X, Xn);
+
+        pGpXn *= dt2;
+
+        TripletMatrixAssembler TMA{H};
+        TMA.template block<4, 4>(i * 4 * 4).write(PT, pGpXn);
+
+        // cout << "PT:pGpXn:\n" << pGpXn << "\n";
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9, typename Capture10>
+    __global__ void IpcSimplexFrictionalContact_diff_k1_kernel(int      count,
+                                                               Capture0 H,
+                                                               Capture1 table,
+                                                               Capture2 contact_ids,
+                                                               Capture3 EEs,
+                                                               Capture4 Ps,
+                                                               Capture5 prev_Ps,
+                                                               Capture6 rest_Ps,
+                                                               Capture7 eps_v,
+                                                               Capture8 thicknesses,
+                                                               Capture9  d_hats,
+                                                               Capture10 dt)
+    {
+        int i = blockIdx.x * blockDim.x + threadIdx.x;
+        if(i >= count)
+            return;
+
+        const Vector4i& EE = EEs(i);
+        const Float     d_hat =
+            EE_d_hat(d_hats(EE(0)), d_hats(EE(1)), d_hats(EE(2)), d_hats(EE(3)));
+
+        Vector4i cids = {contact_ids(EE[0]),
+                         contact_ids(EE[1]),
+                         contact_ids(EE[2]),
+                         contact_ids(EE[3])};
+
+        auto coeff = EE_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector12 Xn;
+        Xn.template segment<3>(0) = prev_Ps(EE[0]);
+        Xn.template segment<3>(3) = prev_Ps(EE[1]);
+        Xn.template segment<3>(6) = prev_Ps(EE[2]);
+        Xn.template segment<3>(9) = prev_Ps(EE[3]);
+
+        Vector12 X;
+        X.template segment<3>(0) = Ps(EE[0]);
+        X.template segment<3>(3) = Ps(EE[1]);
+        X.template segment<3>(6) = Ps(EE[2]);
+        X.template segment<3>(9) = Ps(EE[3]);
+
+        Float thickness = EE_thickness(thicknesses(EE[0]),
+                                       thicknesses(EE[1]),
+                                       thicknesses(EE[2]),
+                                       thicknesses(EE[3]));
+
+        Float eps_x;
+        distance::edge_edge_mollifier_threshold<Float>(
+            rest_Ps(EE[0]), rest_Ps(EE[1]), rest_Ps(EE[2]), rest_Ps(EE[3]), Float{1e-3}, eps_x);
+
+        Matrix12x12 pGpXn;
+        if(distance::need_mollify<Float>(Xn.template segment<3>(0),
+                                         Xn.template segment<3>(3),
+                                         Xn.template segment<3>(6),
+                                         Xn.template segment<3>(9),
+                                         eps_x))
+        {
+            pGpXn.setZero();
+        }
+        else
+        {
+            pGpXn = DF::EE_pGpXn(kappa, mu, eps_v * dt, d_hat, thickness, X, Xn);
+
+            // pGpXn.setZero();
+        }
+
+        pGpXn *= dt * dt;
+
+        TripletMatrixAssembler TMA{H};
+        TMA.template block<4, 4>(i * 4 * 4).write(EE, pGpXn);
+
+        // cout << "EE:pGpXn:\n" << pGpXn << "\n";
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9>
+    __global__ void IpcSimplexFrictionalContact_diff_k2_kernel(int      count,
+                                                               Capture0 H,
+                                                               Capture1 table,
+                                                               Capture2 contact_ids,
+                                                               Capture3 PEs,
+                                                               Capture4 Ps,
+                                                               Capture5 prev_Ps,
+                                                               Capture6 thicknesses,
+                                                               Capture7 eps_v,
+                                                               Capture8 d_hats,
+                                                               Capture9 dt)
+    {
+        int i = blockIdx.x * blockDim.x + threadIdx.x;
+        if(i >= count)
+            return;
+
+        const Vector3i& PE = PEs(i);
+        const Float d_hat = PE_d_hat(d_hats(PE(0)), d_hats(PE(1)), d_hats(PE(2)));
+
+        Vector3i cids = {contact_ids(PE[0]), contact_ids(PE[1]), contact_ids(PE[2])};
+
+        auto coeff = PE_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector9 Xn;
+        Xn.template segment<3>(0) = prev_Ps(PE[0]);
+        Xn.template segment<3>(3) = prev_Ps(PE[1]);
+        Xn.template segment<3>(6) = prev_Ps(PE[2]);
+
+        Vector9 X;
+        X.template segment<3>(0) = Ps(PE[0]);
+        X.template segment<3>(3) = Ps(PE[1]);
+        X.template segment<3>(6) = Ps(PE[2]);
+
+        Float thickness =
+            PE_thickness(thicknesses(PE[0]), thicknesses(PE[1]), thicknesses(PE[2]));
+
+        Float dt2    = dt * dt;
+        Float eps_vh = eps_v * dt;
+
+        Matrix9x9 pGpXn = DF::PE_pGpXn(kappa, mu, eps_vh, d_hat, thickness, X, Xn);
+
+        pGpXn *= dt2;
+
+
+        TripletMatrixAssembler TMA{H};
+        TMA.template block<3, 3>(i * 3 * 3).write(PE, pGpXn);
+
+
+        // cout << "PE:pGpXn:\n" << pGpXn << "\n";
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9>
+    __global__ void IpcSimplexFrictionalContact_diff_k3_kernel(int      count,
+                                                               Capture0 H,
+                                                               Capture1 table,
+                                                               Capture2 contact_ids,
+                                                               Capture3 PPs,
+                                                               Capture4 Ps,
+                                                               Capture5 prev_Ps,
+                                                               Capture6 thicknesses,
+                                                               Capture7 eps_v,
+                                                               Capture8 d_hats,
+                                                               Capture9 dt)
+    {
+        int i = blockIdx.x * blockDim.x + threadIdx.x;
+        if(i >= count)
+            return;
+
+        const Vector2i& PP    = PPs(i);
+        const Float     d_hat = PP_d_hat(d_hats(PP(0)), d_hats(PP(1)));
+
+        Vector2i cids = {contact_ids(PP[0]), contact_ids(PP[1])};
+
+        auto coeff = PP_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector6 Xn;
+        Xn.template segment<3>(0) = prev_Ps(PP[0]);
+        Xn.template segment<3>(3) = prev_Ps(PP[1]);
+
+        Vector6 X;
+        X.template segment<3>(0) = Ps(PP[0]);
+        X.template segment<3>(3) = Ps(PP[1]);
+
+        Float thickness = PP_thickness(thicknesses(PP[0]), thicknesses(PP[1]));
+
+        Float dt2    = dt * dt;
+        Float eps_vh = eps_v * dt;
+
+        Matrix6x6 pGpXn = DF::PP_pGpXn(kappa, mu, eps_v * dt, d_hat, thickness, X, Xn);
+
+        pGpXn *= dt2;
+
+        TripletMatrixAssembler TMA{H};
+        TMA.template block<2, 2>(i * 2 * 2).write(PP, pGpXn);
+
+        // cout << "PP:pGpXn:\n" << pGpXn << "\n";
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9, typename Capture10>
+    __global__ void IpcSimplexFrictionalContact_diff_k4_kernel(int      count,
+                                                               Capture0 pGpPs,
+                                                               Capture1 table,
+                                                               Capture2 diff_table,
+                                                               Capture3 contact_ids,
+                                                               Capture4 PTs,
+                                                               Capture5 Ps,
+                                                               Capture6 prev_Ps,
+                                                               Capture7 thicknesses,
+                                                               Capture8  eps_v,
+                                                               Capture9  d_hats,
+                                                               Capture10 dt)
+    {
+        int I = blockIdx.x * blockDim.x + threadIdx.x;
+        if(I >= count)
+            return;
+
+        const Vector4i& PT = PTs(I);
+        const Float     d_hat =
+            PT_d_hat(d_hats(PT(0)), d_hats(PT(1)), d_hats(PT(2)), d_hats(PT(3)));
+
+        Vector4i cids = {contact_ids(PT[0]),
+                         contact_ids(PT[1]),
+                         contact_ids(PT[2]),
+                         contact_ids(PT[3])};
+
+        auto coeff = CIC::PT_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector12 Xn;
+        Xn.template segment<3>(0) = prev_Ps(PT[0]);
+        Xn.template segment<3>(3) = prev_Ps(PT[1]);
+        Xn.template segment<3>(6) = prev_Ps(PT[2]);
+        Xn.template segment<3>(9) = prev_Ps(PT[3]);
+
+        Vector12 X;
+        X.template segment<3>(0) = Ps(PT[0]);
+        X.template segment<3>(3) = Ps(PT[1]);
+        X.template segment<3>(6) = Ps(PT[2]);
+        X.template segment<3>(9) = Ps(PT[3]);
+
+        Float thickness = PT_thickness(thicknesses(PT[0]),
+                                       thicknesses(PT[1]),
+                                       thicknesses(PT[2]),
+                                       thicknesses(PT[3]));
+
+        Float dt2    = dt * dt;
+        Float eps_vh = eps_v * dt;
+
+        Vector12 pGpkappa;
+        Vector12 pGpmu;
+
+
+        //DF::PT_friction_pGpkappa_pGpmu(
+        //    pGpkappa, pGpmu, kappa, mu, X, Xn, d_hat, thickness, eps_vh);
+
+        namespace CIC = sym::codim_ipc_contact;
+        Eigen::Matrix<Float, 2, 12> T;
+        sym::codim_ipc_diff_friction::PT::TR(T, Xn);
+
+        Vector12 dX  = X - Xn;
+        Vector2  tau = T * dX;
+
+        Float D;
+        distance::point_triangle_distance2<Float>(Xn.template segment<3>(0),
+                                                  Xn.template segment<3>(3),
+                                                  Xn.template segment<3>(6),
+                                                  Xn.template segment<3>(9),
+                                                  D);
+
+        Vector2 pGpkappa2, pGpmu2;
+        CIC::d_friction_gradient_d_kappa_mu(
+            pGpkappa2, pGpmu2, kappa, mu, tau, eps_vh, d_hat, thickness, D);
+
+
+        pGpkappa = pGpkappa2.transpose() * T;
+        pGpmu    = pGpmu2.transpose() * T;
+
+        pGpkappa *= dt2;
+        pGpmu *= dt2;
+
+
+        diff_contact::write_averaged_parameters<1, 4>(
+            I, count, pGpPs, diff_table, cids, PT, pGpkappa, pGpmu);
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9, typename Capture10, typename Capture11>
+    __global__ void IpcSimplexFrictionalContact_diff_k5_kernel(int      count,
+                                                               Capture0 pGpPs,
+                                                               Capture1 table,
+                                                               Capture2 diff_table,
+                                                               Capture3 contact_ids,
+                                                               Capture4 EEs,
+                                                               Capture5 Ps,
+                                                               Capture6 prev_Ps,
+                                                               Capture7 rest_Ps,
+                                                               Capture8 thicknesses,
+                                                               Capture9  eps_v,
+                                                               Capture10 d_hats,
+                                                               Capture11 dt)
+    {
+        int I = blockIdx.x * blockDim.x + threadIdx.x;
+        if(I >= count)
+            return;
+
+        const Vector4i& EE = EEs(I);
+        const Float     d_hat =
+            EE_d_hat(d_hats(EE(0)), d_hats(EE(1)), d_hats(EE(2)), d_hats(EE(3)));
+
+        Vector4i cids = {contact_ids(EE[0]),
+                         contact_ids(EE[1]),
+                         contact_ids(EE[2]),
+                         contact_ids(EE[3])};
+
+        auto coeff = CIC::EE_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector12 Xn;
+        Xn.template segment<3>(0) = prev_Ps(EE[0]);
+        Xn.template segment<3>(3) = prev_Ps(EE[1]);
+        Xn.template segment<3>(6) = prev_Ps(EE[2]);
+        Xn.template segment<3>(9) = prev_Ps(EE[3]);
+
+        Vector12 X;
+        X.template segment<3>(0) = Ps(EE[0]);
+        X.template segment<3>(3) = Ps(EE[1]);
+        X.template segment<3>(6) = Ps(EE[2]);
+        X.template segment<3>(9) = Ps(EE[3]);
+
+        Float thickness = EE_thickness(thicknesses(EE[0]),
+                                       thicknesses(EE[1]),
+                                       thicknesses(EE[2]),
+                                       thicknesses(EE[3]));
+
+        Float eps_x;
+
+        distance::edge_edge_mollifier_threshold<Float>(
+            rest_Ps(EE[0]), rest_Ps(EE[1]), rest_Ps(EE[2]), rest_Ps(EE[3]), Float{1e-3}, eps_x);
+
+        Vector12 pGpkappa;
+        Vector12 pGpmu;
+
+        if(distance::need_mollify<Float>(Xn.template segment<3>(0),
+                                         Xn.template segment<3>(3),
+                                         Xn.template segment<3>(6),
+                                         Xn.template segment<3>(9),
+                                         eps_x))
+        {
+            pGpkappa.setZero();
+            pGpmu.setZero();
+        }
+        else
+        {
+            Float eps_vh = eps_v * dt;
+
+            DF::EE_friction_pGpkappa_pGpmu(
+                pGpkappa, pGpmu, kappa, mu, X, Xn, d_hat, thickness, eps_vh);
+
+            auto dt2 = dt * dt;
+
+            pGpkappa *= dt2;
+            pGpmu *= dt2;
+        }
+
+        diff_contact::write_averaged_parameters<2, 4>(
+            I, count, pGpPs, diff_table, cids, EE, pGpkappa, pGpmu);
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9, typename Capture10>
+    __global__ void IpcSimplexFrictionalContact_diff_k6_kernel(int      count,
+                                                               Capture0 pGpPs,
+                                                               Capture1 table,
+                                                               Capture2 diff_table,
+                                                               Capture3 contact_ids,
+                                                               Capture4 PEs,
+                                                               Capture5 Ps,
+                                                               Capture6 prev_Ps,
+                                                               Capture7 thicknesses,
+                                                               Capture8  eps_v,
+                                                               Capture9  d_hats,
+                                                               Capture10 dt)
+    {
+        int I = blockIdx.x * blockDim.x + threadIdx.x;
+        if(I >= count)
+            return;
+
+        const Vector3i& PE = PEs(I);
+        const Float d_hat = PE_d_hat(d_hats(PE(0)), d_hats(PE(1)), d_hats(PE(2)));
+
+        Vector3i cids = {contact_ids(PE[0]), contact_ids(PE[1]), contact_ids(PE[2])};
+
+        auto coeff = CIC::PE_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector9 Xn;
+        Xn.template segment<3>(0) = prev_Ps(PE[0]);
+        Xn.template segment<3>(3) = prev_Ps(PE[1]);
+        Xn.template segment<3>(6) = prev_Ps(PE[2]);
+
+        Vector9 X;
+        X.template segment<3>(0) = Ps(PE[0]);
+        X.template segment<3>(3) = Ps(PE[1]);
+        X.template segment<3>(6) = Ps(PE[2]);
+
+        Float thickness =
+            PE_thickness(thicknesses(PE[0]), thicknesses(PE[1]), thicknesses(PE[2]));
+
+        Float dt2    = dt * dt;
+        Float eps_vh = eps_v * dt;
+
+        Vector9 pGpkappa;
+        Vector9 pGpmu;
+
+        DF::PE_friction_pGpkappa_pGpmu(pGpkappa, pGpmu, kappa, mu, X, Xn, d_hat, thickness, eps_vh);
+
+        pGpkappa *= dt2;
+        pGpmu *= dt2;
+
+        diff_contact::write_averaged_parameters<1, 3>(
+            I, count, pGpPs, diff_table, cids, PE, pGpkappa, pGpmu);
+    }
+
+    template <typename Capture0, typename Capture1, typename Capture2, typename Capture3, typename Capture4, typename Capture5, typename Capture6, typename Capture7, typename Capture8, typename Capture9, typename Capture10>
+    __global__ void IpcSimplexFrictionalContact_diff_k7_kernel(int      count,
+                                                               Capture0 pGpPs,
+                                                               Capture1 table,
+                                                               Capture2 diff_table,
+                                                               Capture3 contact_ids,
+                                                               Capture4 PPs,
+                                                               Capture5 Ps,
+                                                               Capture6 prev_Ps,
+                                                               Capture7 thicknesses,
+                                                               Capture8  eps_v,
+                                                               Capture9  d_hats,
+                                                               Capture10 dt)
+    {
+        int I = blockIdx.x * blockDim.x + threadIdx.x;
+        if(I >= count)
+            return;
+
+        const Vector2i& PP    = PPs(I);
+        const Float     d_hat = PP_d_hat(d_hats(PP(0)), d_hats(PP(1)));
+
+        Vector2i cids = {contact_ids(PP[0]), contact_ids(PP[1])};
+
+        auto coeff = CIC::PP_contact_coeff(table, cids);
+
+        Float kappa = coeff.kappa;
+        Float mu    = coeff.mu;
+
+        Vector6 Xn;
+        Xn.template segment<3>(0) = prev_Ps(PP[0]);
+        Xn.template segment<3>(3) = prev_Ps(PP[1]);
+
+        Vector6 X;
+        X.template segment<3>(0) = Ps(PP[0]);
+        X.template segment<3>(3) = Ps(PP[1]);
+
+        Float thickness = PP_thickness(thicknesses(PP[0]), thicknesses(PP[1]));
+
+        Float dt2    = dt * dt;
+        Float eps_vh = eps_v * dt;
+
+        Vector6 pGpkappa;
+        Vector6 pGpmu;
+
+        DF::PP_friction_pGpkappa_pGpmu(pGpkappa, pGpmu, kappa, mu, X, Xn, d_hat, thickness, eps_vh);
+
+        pGpkappa *= dt2;
+        pGpmu *= dt2;
+
+        diff_contact::write_averaged_parameters<1, 2>(
+            I, count, pGpPs, diff_table, cids, PP, pGpkappa, pGpmu);
+    }
+
+}  // namespace
+
+namespace
+{
+    // Simplex friction Jacobian has exact Kronecker structure J = w^T (x) basis^T,
+    // so G_a = w[a] * (basis * G2) and H_{a,b} = (w[a]*w[b]) * (basis * H2x2 * basis^T).
+    // Since unscaled H2x2 is PSD, the lifted Hessian is already PSD for finite mu*f > 0
+    // and its exact PSD projection is identically zero otherwise, needing zero shared
+    // memory and zero full-size EVD.
+    template <bool GradientOnly, int K>
+    inline __device__ void assemble_kronecker_friction(
+        const Eigen::Vector<IndexT, K>& indices,
+        const Float (&w)[K],
+        const Matrix<Float, 3, 2>&             basis,
+        const Vector2&                         tan_rel_dx,
+        Float                                  mu,
+        Float                                  f,
+        Float                                  eps_vh,
+        bool                                   mollified,
+        cuda_tool::DoubletVectorView<Float, 3> Gs,
+        IndexT                                 g_offset,
+        cuda_tool::TripletMatrixView<Float, 3> Hs,
+        IndexT                                 h_offset)
+    {
+        using namespace sym::codim_ipc_contact;
+        Vector3 g3 = Vector3::Zero();
+        if(!mollified)
+        {
+            Vector2 G2;
+            friction_gradient(G2, mu, f, eps_vh, tan_rel_dx);
+            g3 = basis * G2;
+        }
+#pragma unroll
+        for(int a = 0; a < K; ++a)
+            Gs(g_offset + a).write(indices(a), w[a] * g3);
+
+        if constexpr(!GradientOnly)
+        {
+            Matrix3x3   M            = Matrix3x3::Zero();
+            const Float signed_scale = mu * f;
+            if(!mollified && isfinite(signed_scale) && signed_scale > Float(0))
+            {
+                Matrix2x2 H2x2;
+                friction_hessian(H2x2, mu, f, eps_vh, tan_rel_dx);
+                M = basis * H2x2 * basis.transpose();
+            }
+            IndexT off = h_offset;
+#pragma unroll
+            for(int a = 0; a < K; ++a)
+            {
+#pragma unroll
+                for(int b = a; b < K; ++b)
+                {
+                    const IndexT L = indices(a) <= indices(b) ? indices(a) : indices(b);
+                    const IndexT R = indices(a) <= indices(b) ? indices(b) : indices(a);
+                    Hs(off++).write(L, R, (w[a] * w[b]) * M);
+                }
+            }
+        }
+    }
+
     template <bool GradientOnly>
     __global__ void do_assemble_kernel(cuda_tool::CDense2D<ContactCoeff> table,
                                        cuda_tool::CBufferView<IndexT> contact_ids,
@@ -71,10 +665,8 @@ namespace
         if(idx >= n)
             return;
 
-        constexpr int    SharedLanePitch = 16;
-        __shared__ Float shared_h[GradientOnly ? 1 : 12 * 12 * SharedLanePitch];
-
         using namespace sym::codim_ipc_contact;
+        const Float eps_vh = eps_v * dt;
 
         if(idx < ee_offset)
         {
@@ -97,35 +689,17 @@ namespace
             const auto& T1      = Ps(PT[2]);
             const auto& T2      = Ps(PT[3]);
 
-            // closest point, tangent basis and normal force of this frame
             const FrictionLagged& L = lagged(idx);
-
-            Vector12 G;
-            if constexpr(GradientOnly)
-            {
-                PT_friction_gradient(
-                    G, L, mu, eps_v * dt, prev_P, prev_T0, prev_T1, prev_T2, P, T0, T1, T2);
-                DoubletVectorAssembler DVA{PT_Gs};
-                DVA.segment<4>(i * 4).write(PT, G);
-            }
-            else
-            {
-                FixedBankSoAMap<12, SharedLanePitch> H(shared_h + threadIdx.x);
-                const bool hessian_is_psd = PT_friction_gradient_hessian(
-                    G, H, L, mu, eps_v * dt, prev_P, prev_T0, prev_T1, prev_T2, P, T0, T1, T2);
-                DoubletVectorAssembler DVA{PT_Gs};
-                DVA.segment<4>(i * 4).write(PT, G);
-                TripletMatrixAssembler TMA{PT_Hs};
-                auto H_range = TMA.half_block<4>(i * SimplexFrictionalContact::PTHalfHessianSize);
-                if(hessian_is_psd)
-                    H_range.write_expression(PT, H);
-                else
-                {
-                    Vector12 eigen_values;
-                    selfadjoint_evd_fixed_bank_shared<12>(H, eigen_values);
-                    H_range.write_psd_from_eigendecomposition(PT, H, eigen_values);
-                }
-            }
+            Float                 f;
+            Vector2               beta;
+            Matrix<Float, 3, 2>   basis;
+            unpack_friction_lagged(L, f, beta, basis);
+            Vector2 tan_rel_dx;
+            PT_friction_tan_rel_dx(
+                tan_rel_dx, basis, beta, prev_P, prev_T0, prev_T1, prev_T2, P, T0, T1, T2);
+            const Float w[4] = {Float(1), Float(-1) + beta[0] + beta[1], -beta[0], -beta[1]};
+            assemble_kronecker_friction<GradientOnly, 4>(
+                PT, w, basis, tan_rel_dx, mu, f, eps_vh, false, PT_Gs, i * 4, PT_Hs, i * SimplexFrictionalContact::PTHalfHessianSize);
         }
         else if(idx < pe_offset)
         {
@@ -148,48 +722,21 @@ namespace
             const Vector3& Eb0      = Ps(EE[2]);
             const Vector3& Eb1      = Ps(EE[3]);
 
-            // mollifier, closest points, tangent basis and normal force of this frame
-            const FrictionLagged& L         = lagged(idx);
-            bool                  mollified = friction_lagged_mollified(L);
-
-            Vector12 G;
-            if constexpr(GradientOnly)
+            const FrictionLagged& L          = lagged(idx);
+            const bool            mollified  = friction_lagged_mollified(L);
+            Float                 f          = Float(0);
+            Vector2               gamma      = Vector2::Zero();
+            Matrix<Float, 3, 2>   basis      = Matrix<Float, 3, 2>::Zero();
+            Vector2               tan_rel_dx = Vector2::Zero();
+            if(!mollified)
             {
-                if(mollified)
-                    G.setZero();
-                else
-                    EE_friction_gradient(
-                        G, L, mu, eps_v * dt, prev_Ea0, prev_Ea1, prev_Eb0, prev_Eb1, Ea0, Ea1, Eb0, Eb1);
-                DoubletVectorAssembler DVA{EE_Gs};
-                DVA.segment<4>(i * 4).write(EE, G);
+                unpack_friction_lagged(L, f, gamma, basis);
+                EE_friction_tan_rel_dx(
+                    tan_rel_dx, basis, gamma, prev_Ea0, prev_Ea1, prev_Eb0, prev_Eb1, Ea0, Ea1, Eb0, Eb1);
             }
-            else
-            {
-                FixedBankSoAMap<12, SharedLanePitch> H(shared_h + threadIdx.x);
-                bool                                 hessian_is_psd = mollified;
-                if(mollified)
-                {
-                    G.setZero();
-                    H.setZero();
-                }
-                else
-                {
-                    hessian_is_psd = EE_friction_gradient_hessian(
-                        G, H, L, mu, eps_v * dt, prev_Ea0, prev_Ea1, prev_Eb0, prev_Eb1, Ea0, Ea1, Eb0, Eb1);
-                }
-                DoubletVectorAssembler DVA{EE_Gs};
-                DVA.segment<4>(i * 4).write(EE, G);
-                TripletMatrixAssembler TMA{EE_Hs};
-                auto H_range = TMA.half_block<4>(i * SimplexFrictionalContact::EEHalfHessianSize);
-                if(hessian_is_psd)
-                    H_range.write_expression(EE, H);
-                else
-                {
-                    Vector12 eigen_values;
-                    selfadjoint_evd_fixed_bank_shared<12>(H, eigen_values);
-                    H_range.write_psd_from_eigendecomposition(EE, H, eigen_values);
-                }
-            }
+            const Float w[4] = {Float(1) - gamma[0], gamma[0], gamma[1] - Float(1), -gamma[1]};
+            assemble_kronecker_friction<GradientOnly, 4>(
+                EE, w, basis, tan_rel_dx, mu, f, eps_vh, mollified, EE_Gs, i * 4, EE_Hs, i * SimplexFrictionalContact::EEHalfHessianSize);
         }
         else if(idx < pp_offset)
         {
@@ -207,34 +754,17 @@ namespace
             const Vector3& E0      = Ps(PE[1]);
             const Vector3& E1      = Ps(PE[2]);
 
-            // closest point, tangent basis and normal force of this frame
             const FrictionLagged& L = lagged(idx);
-
-            Vector9 G;
-            if constexpr(GradientOnly)
-            {
-                PE_friction_gradient(G, L, mu, eps_v * dt, prev_P, prev_E0, prev_E1, P, E0, E1);
-                DoubletVectorAssembler DVA{PE_Gs};
-                DVA.segment<3>(i * 3).write(PE, G);
-            }
-            else
-            {
-                FixedBankSoAMap<9, SharedLanePitch> H(shared_h + threadIdx.x);
-                const bool hessian_is_psd = PE_friction_gradient_hessian(
-                    G, H, L, mu, eps_v * dt, prev_P, prev_E0, prev_E1, P, E0, E1);
-                DoubletVectorAssembler DVA{PE_Gs};
-                DVA.segment<3>(i * 3).write(PE, G);
-                TripletMatrixAssembler TMA{PE_Hs};
-                auto H_range = TMA.half_block<3>(i * SimplexFrictionalContact::PEHalfHessianSize);
-                if(hessian_is_psd)
-                    H_range.write_expression(PE, H);
-                else
-                {
-                    Vector9 eigen_values;
-                    selfadjoint_evd_fixed_bank_shared<9>(H, eigen_values);
-                    H_range.write_psd_from_eigendecomposition(PE, H, eigen_values);
-                }
-            }
+            Float                 f;
+            Vector2               w_lag;
+            Matrix<Float, 3, 2>   basis;
+            unpack_friction_lagged(L, f, w_lag, basis);
+            const Float eta = w_lag[0];
+            Vector2     tan_rel_dx;
+            PE_friction_tan_rel_dx(tan_rel_dx, basis, eta, prev_P, prev_E0, prev_E1, P, E0, E1);
+            const Float w[3] = {Float(1), eta - Float(1), -eta};
+            assemble_kronecker_friction<GradientOnly, 3>(
+                PE, w, basis, tan_rel_dx, mu, f, eps_vh, false, PE_Gs, i * 3, PE_Hs, i * SimplexFrictionalContact::PEHalfHessianSize);
         }
         else
         {
@@ -250,34 +780,16 @@ namespace
             const Vector3& P0      = Ps(PP[0]);
             const Vector3& P1      = Ps(PP[1]);
 
-            // tangent basis and normal force of this frame
             const FrictionLagged& L = lagged(idx);
-
-            Vector6 G;
-            if constexpr(GradientOnly)
-            {
-                PP_friction_gradient(G, L, mu, eps_v * dt, prev_P0, prev_P1, P0, P1);
-                DoubletVectorAssembler DVA{PP_Gs};
-                DVA.segment<2>(i * 2).write(PP, G);
-            }
-            else
-            {
-                FixedBankSoAMap<6, SharedLanePitch> H(shared_h + threadIdx.x);
-                const bool hessian_is_psd = PP_friction_gradient_hessian(
-                    G, H, L, mu, eps_v * dt, prev_P0, prev_P1, P0, P1);
-                DoubletVectorAssembler DVA{PP_Gs};
-                DVA.segment<2>(i * 2).write(PP, G);
-                TripletMatrixAssembler TMA{PP_Hs};
-                auto H_range = TMA.half_block<2>(i * SimplexFrictionalContact::PPHalfHessianSize);
-                if(hessian_is_psd)
-                    H_range.write_expression(PP, H);
-                else
-                {
-                    Vector6 eigen_values;
-                    selfadjoint_evd_fixed_bank_shared<6>(H, eigen_values);
-                    H_range.write_psd_from_eigendecomposition(PP, H, eigen_values);
-                }
-            }
+            Float                 f;
+            Vector2               w_lag;
+            Matrix<Float, 3, 2>   basis;
+            unpack_friction_lagged(L, f, w_lag, basis);
+            Vector2 tan_rel_dx;
+            PP_friction_tan_rel_dx(tan_rel_dx, basis, prev_P0, prev_P1, P0, P1);
+            const Float w[2] = {Float(1), Float(-1)};
+            assemble_kronecker_friction<GradientOnly, 2>(
+                PP, w, basis, tan_rel_dx, mu, f, eps_vh, false, PP_Gs, i * 2, PP_Hs, i * SimplexFrictionalContact::PPHalfHessianSize);
         }
     }
 
@@ -312,10 +824,8 @@ void launch_ipc_simplex_frictional_contact_assembly(const IPCSimplexFrictionalCo
     auto launch = [&]<bool GradientOnly>()
     {
         auto      k          = do_assemble_kernel<GradientOnly>;
-        const int block_size = GradientOnly ? cuda_tool::best_block_dim(k) : 12;
-        const int grid_size  = GradientOnly ?
-                                   cuda_tool::best_grid_dim(total, k) :
-                                   total / block_size + (total % block_size != 0);
+        const int block_size = cuda_tool::spread_block_dim;
+        const int grid_size  = cuda_tool::spread_grid_dim(total);
         k<<<grid_size, block_size, 0, info.stream>>>(info.contact_tabular.viewer(),
                                                      info.contact_element_ids.viewer(),
                                                      info.positions.viewer(),
@@ -366,7 +876,7 @@ class IPCSimplexFrictionalContact final : public SimplexFrictionalContact
     SizeT lagged_candidates_version = ~0ull;
     SizeT lagged_tabular_version    = ~0ull;
 
-    bool update_lagged(const BaseInfo& info)
+    bool update_lagged(const BaseInfo& info, cudaStream_t stream)
     {
         auto candidates_version = info.friction_candidates_version();
         auto tabular_version    = info.contact_tabular_version();
@@ -374,14 +884,17 @@ class IPCSimplexFrictionalContact final : public SimplexFrictionalContact
             return false;
         lagged_candidates_version = candidates_version;
         lagged_tabular_version    = tabular_version;
-        lagged.resize_discard(info.friction_PTs().size() + info.friction_EEs().size()
-                              + info.friction_PEs().size() + info.friction_PPs().size());
+        const SizeT total = info.friction_PTs().size() + info.friction_EEs().size()
+                            + info.friction_PEs().size() + info.friction_PPs().size();
+        if(total > lagged.capacity())
+            lagged.reserve_discard(static_cast<SizeT>(total * 1.5) + 64, stream);
+        lagged.resize_discard(total, stream);
         return true;
     }
 
     virtual void do_compute_energy(EnergyInfo& info) override
     {
-        bool update = update_lagged(info);
+        bool update = update_lagged(info, info.stream());
         launch_ipc_simplex_frictional_contact_energy(IPCSimplexFrictionalContactEnergyLaunchInfo{
             .contact_tabular     = info.contact_tabular(),
             .contact_element_ids = info.contact_element_ids(),
@@ -407,7 +920,7 @@ class IPCSimplexFrictionalContact final : public SimplexFrictionalContact
 
     virtual void do_assemble(ContactInfo& info) override
     {
-        bool update = update_lagged(info);
+        bool update = update_lagged(info, info.stream());
         launch_ipc_simplex_frictional_contact_assembly(IPCSimplexFrictionalContactAssemblyLaunchInfo{
             .contact_tabular     = info.contact_tabular(),
             .contact_element_ids = info.contact_element_ids(),
@@ -438,4 +951,345 @@ class IPCSimplexFrictionalContact final : public SimplexFrictionalContact
 };
 
 REGISTER_SIM_SYSTEM(IPCSimplexFrictionalContact);
+}  // namespace uipc::backend::cuda
+
+namespace uipc::backend::cuda
+{
+class IPCSimplexFrictionalContactDiffDof final : public SimplexFrictionalContactDiffDof
+{
+  public:
+    using SimplexFrictionalContactDiffDof::SimplexFrictionalContactDiffDof;
+
+    SimSystemSlot<GlobalTrajectoryFilter> global_trajectory_filter;
+    SimSystemSlot<GlobalContactManager>   global_contact_manager;
+    SimSystemSlot<GlobalVertexManager>    global_vertex_manager;
+
+    virtual void do_build(BuildInfo& info) override {}
+
+    virtual void do_init(InitInfo& info) override {}
+
+    virtual void do_assemble(DiffDofInfo& info) override
+    {
+        using namespace cuda_tool;
+        using namespace sym::codim_ipc_contact;
+        namespace DF = sym::codim_ipc_diff_friction;
+
+        // 1) PT
+
+        auto PT_count = info.friction_PTs().size();
+        if(PT_count)
+        {
+            {
+                const int task_count = static_cast<int>(PT_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k0_kernel<
+                        std::decay_t<decltype(info.PT_H().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_PTs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.PT_H().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_PTs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+
+
+        // 2) EE
+
+        auto EE_count = info.friction_EEs().size();
+        if(EE_count)
+        {
+            {
+                const int task_count = static_cast<int>(EE_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k1_kernel<
+                        std::decay_t<decltype(info.EE_H().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_EEs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.rest_positions().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.EE_H().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_EEs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.rest_positions().viewer(),
+                        info.eps_velocity(),
+                        info.thicknesses().viewer(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+
+
+        // 3) PE
+
+        auto PE_count = info.friction_PEs().size();
+        if(PE_count)
+        {
+            {
+                const int task_count = static_cast<int>(PE_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k2_kernel<
+                        std::decay_t<decltype(info.PE_H().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_PEs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.PE_H().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_PEs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+
+
+        // 4) PP
+        auto PP_count = info.friction_PPs().size();
+        if(PP_count)
+        {
+            {
+                const int task_count = static_cast<int>(PP_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k3_kernel<
+                        std::decay_t<decltype(info.PP_H().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_PPs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.PP_H().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_PPs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+    }
+};
+
+REGISTER_SIM_SYSTEM(IPCSimplexFrictionalContactDiffDof);
+
+
+class IPCSimplexFrictionalContactDiffParm final : public SimplexFrictionalContactDiffParm
+{
+  public:
+    using SimplexFrictionalContactDiffParm::SimplexFrictionalContactDiffParm;
+
+    // Inherited via SimplexFrictionalContactDiffParm
+    void do_build(BuildInfo& info) override {}
+
+    void do_init(InitInfo&) override {}
+
+    void do_assemble(DiffParmInfo& info) override
+    {
+        using namespace cuda_tool;
+        namespace CIC = sym::codim_ipc_contact;
+        namespace DF  = sym::codim_ipc_diff_friction;
+
+        auto PT_count = info.friction_PTs().size();
+        if(PT_count)
+        {
+            {
+                const int task_count = static_cast<int>(PT_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k4_kernel<
+                        std::decay_t<decltype(info.PT_pGpP().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.diff_contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_PTs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.PT_pGpP().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.diff_contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_PTs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+
+        auto EE_count = info.friction_EEs().size();
+        if(EE_count)
+        {
+            {
+                const int task_count = static_cast<int>(EE_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k5_kernel<
+                        std::decay_t<decltype(info.EE_pGpP().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.diff_contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_EEs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.rest_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.EE_pGpP().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.diff_contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_EEs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.rest_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+
+        auto PE_count = info.friction_PEs().size();
+        if(PE_count)
+        {
+            {
+                const int task_count = static_cast<int>(PE_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k6_kernel<
+                        std::decay_t<decltype(info.PE_pGpP().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.diff_contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_PEs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.PE_pGpP().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.diff_contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_PEs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+
+        auto PP_count = info.friction_PPs().size();
+        if(PP_count)
+        {
+            {
+                const int task_count = static_cast<int>(PP_count);
+                if(task_count > 0)
+                {
+                    auto kernel = IpcSimplexFrictionalContact_diff_k7_kernel<
+                        std::decay_t<decltype(info.PP_pGpP().viewer())>,
+                        std::decay_t<decltype(info.contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.diff_contact_tabular().viewer())>,
+                        std::decay_t<decltype(info.contact_element_ids().viewer())>,
+                        std::decay_t<decltype(info.friction_PPs().viewer())>,
+                        std::decay_t<decltype(info.positions().viewer())>,
+                        std::decay_t<decltype(info.prev_positions().viewer())>,
+                        std::decay_t<decltype(info.thicknesses().viewer())>,
+                        std::decay_t<decltype(info.eps_velocity())>,
+                        std::decay_t<decltype(info.d_hats())>,
+                        std::decay_t<decltype(info.dt())>>;
+                    kernel<<<cuda_tool::best_grid_dim(task_count, kernel), cuda_tool::best_block_dim(kernel)>>>(
+                        task_count,
+                        info.PP_pGpP().viewer(),
+                        info.contact_tabular().viewer(),
+                        info.diff_contact_tabular().viewer(),
+                        info.contact_element_ids().viewer(),
+                        info.friction_PPs().viewer(),
+                        info.positions().viewer(),
+                        info.prev_positions().viewer(),
+                        info.thicknesses().viewer(),
+                        info.eps_velocity(),
+                        info.d_hats(),
+                        info.dt());
+                }
+            }
+        }
+    }
+};
+
+REGISTER_SIM_SYSTEM(IPCSimplexFrictionalContactDiffParm);
 }  // namespace uipc::backend::cuda

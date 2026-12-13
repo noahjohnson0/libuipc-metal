@@ -1,4 +1,4 @@
-"""Check contact exports after convergence, cubic rollback, and recovery."""
+"""Check contact exports after convergence, line-search exhaustion, and recovery."""
 
 import os
 from pathlib import Path
@@ -25,22 +25,24 @@ def run_scene(workspace, case):
     config["newton"]["velocity_tol"] = 1.0
     config["newton"]["velocity_tol_relative"] = 0.0
     config["line_search"]["report_energy"] = 0
-    if case == "cubic":
+    if case in ("cubic", "exhausted"):
         config["gravity"] = [[0.0], [-25.0], [0.0]]
         config["contact"]["adaptive"]["kappa_eval_scale"] = 3.1622776601683794e-12
         config["newton"]["max_iter"] = 1
         config["newton"]["velocity_tol"] = 0.001
         config["line_search"]["cubic_refinement"] = 1
+        if case == "exhausted":
+            config["line_search"]["max_iter"] = 1
     scene = Scene(config)
     scene.contact_tabular().default_model(0.0, 1e9)
 
-    height = {"converged": 0.012, "recover": 0.04, "cubic": 0.015}[case]
+    height = {"converged": 0.012, "recover": 0.04, "cubic": 0.015, "exhausted": 0.015}[case]
     particle = pointcloud(np.array([[0.0, height, 0.0]]))
     label_surface(particle)
     Particle().apply_to(particle, 1e3, 0.001)
     scene.contact_tabular().default_element().apply_to(particle)
     obj = scene.objects().create("particle and ground")
-    obj.geometries().create(particle)
+    slot, _ = obj.geometries().create(particle)
     obj.geometries().create(ground(0))
 
     engine = Engine("cuda", workspace)
@@ -91,7 +93,13 @@ def run_scene(workspace, case):
         assert energy.instances().size() == 1
         return
 
-    if case == "cubic":
+    if case == "exhausted":
+        # The full trial enters contact and remains the committed state.
+        assert stats["hit_line_search_limit"] and not stats["converged"], stats
+        assert stats["hit_newton_limit"] and stats["line_search_trials"] == 1, stats
+        assert stats["last_line_search_alpha"] == 1.0, stats
+        assert slot.geometry().positions().view()[0, 1, 0] == pytest.approx(0.005)
+    elif case == "cubic":
         # The rejected interpolation trial drops the contact. The accepted
         # half step restores it on the last permitted Newton iteration.
         assert stats["hit_newton_limit"], stats
@@ -104,15 +112,23 @@ def run_scene(workspace, case):
     assert energy.instances().size() == 1
     values = view(energy.instances().find("energy"))
     assert np.isfinite(values).all() and (values > 0).all()
+    if case == "exhausted":
+        # The next frame compares the reused contact set against a fresh DCD.
+        world.advance()
+        assert world.is_valid()
+        stats = engine.frame_stats()
+        assert stats["completed"] and stats["active_set_reused"], stats
 
 
 @pytest.mark.skipif(skip_cuda_on_macos, reason=skip_cuda_on_macos_reason)
 @pytest.mark.cuda
 @pytest.mark.basic
-@pytest.mark.parametrize("case", ["converged", "recover", "cubic"])
+@pytest.mark.parametrize("case", ["converged", "recover", "cubic", "exhausted"])
 def test_contact_energy_export(tmp_path, case):
     tests_dir = str(Path(__file__).resolve().parents[1])
     env = dict(os.environ)
+    if case == "exhausted":
+        env["UIPC_CHECK_ACTIVE_SET_REUSE"] = "1"
     env["PYTHONPATH"] = os.pathsep.join(
         path for path in (tests_dir, env.get("PYTHONPATH")) if path
     )
