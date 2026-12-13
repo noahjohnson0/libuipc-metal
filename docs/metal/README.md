@@ -98,25 +98,22 @@ records here keep the measured rows, the derived numbers and the commands. The
 Throughput on that cloth workload over steps 51–200 (150 steps, 5 Newton iterations
 per step). "Advance" counts only the time inside the solver step. Higher is better.
 
-The Mac rates come from the replay tool (`src/backends/metal/tools/window`). It runs the
+The rates come from the replay tool (`src/backends/metal/tools/window`). It runs the
 engine's GPU step on recorded inputs for each step, from encode to completion. It does not
 include `world.advance()`'s Python host work: reading the scene, the animator and
-`retrieve()`. The 4090 rates time `world.advance()` itself. This repository publishes no
-`world.advance()` rate for Metal.
+`retrieve()`.
 
-| Machine | Scenes in flight | Advance steps/s | Relative to RTX 4090 |
-|---|---:|---:|---:|
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | 1 | **25.50** | 0.45× |
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | 64 (one batched grid) | **79.70** | 0.50× of the 4090 at 15 |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 1 | 16.98 | 0.30× |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 64 (one batched grid) | 33.88 | 0.21× of the 4090 at 15 |
-| RTX 4090 (24 GB), Ryzen 9 9950X, stock CUDA `pyuipc` 0.0.30 | 1 | **56.15** | 1 |
-| RTX 4090, same host | 15 processes under MPS (a 16-process probe failed) | 159.2 | 1 |
+| Machine | Scenes in flight | Advance steps/s |
+|---|---:|---:|
+| Mac Studio, M5 Max, 40-core GPU, 128 GB | 1 | **25.50** |
+| Mac Studio, M5 Max, 40-core GPU, 128 GB | 64 (one batched grid) | **79.70** |
+| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 1 | 16.98 |
+| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 64 (one batched grid) | 33.88 |
 
-These are not identical work. The 4090 advanced its own CUDA trajectory and averaged 71.7
-PCG iterations per step. The Macs replayed recorded inputs from the Metal trajectory over
-the same steps and averaged 61.8. Each Mac row is the mean of interleaved repeats, and every
-lane of every repeat matched the expected bytes. [Method, ranges and raw rows](performance.md)
+Each row is the mean of interleaved repeats, and every lane of every repeat matched the
+expected bytes. No comparison with another GPU is published: an earlier one against an
+RTX 4090 timed the two sides at different boundaries and on different work, and was
+withdrawn. [Method, ranges and raw rows](performance.md)
 
 ## Build and run on macOS
 

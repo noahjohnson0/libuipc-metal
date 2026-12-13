@@ -9,7 +9,7 @@ tolerance 10⁻³ and at most 8 line-search halvings, identical on both backends
 measurement window is steps 51–200, an early settling phase. Every step in it takes 5
 Newton iterations on both backends.
 
-## How each side was timed
+## How each backend was timed
 
 **Metal.** [`tools/window.mm`](../../src/backends/metal/tools/window.mm) replays the
 window from inputs exported by a full Metal run of the workload. For each step it loads the
@@ -60,40 +60,18 @@ on both machines.
 | Mac Studio, M5 Max | 64 | **79.704** [79.703, 79.705] | 79.091 | 61.84 |
 | MacBook Pro 16-inch, M4 Pro (20-core GPU), 48 GB, macOS 26.7.3 | 1 | 16.981 [16.968, 16.989] | 16.922 | 61.84 |
 | MacBook Pro 16-inch, M4 Pro | 64 | 33.876 [33.870, 33.882] | 33.741 | 61.84 |
-| RTX 4090, 1 process, no MPS (3 runs) | 1 | **56.15** [56.10, 56.20] | 32.44 | 71.68 |
-| RTX 4090, 8 processes, MPS (2 runs) | 8 | 147.9 [147.8, 148.0] | 117.8 | 71.62 |
-| RTX 4090, 15 processes, MPS (3 runs) | 15 | **159.2** [159.0, 159.3] | 135.0 | 71.55 |
 
-Wall steps/s measures different things on the two sides. For the Macs it is the replay's
-wall time per step, including input copies and lane verification. For the 4090 it is the
-whole step: `world.advance()` plus the host's per-step work and readback.
+Wall steps/s is the replay's wall time per step, including input copies and lane
+verification.
 
-Ratios, Mac Studio over 4090:
+## RTX 4090 measurements (not compared)
 
-- At one scene, advance-only: 25.504 / 56.15 = **0.45×**.
-- Each at its largest batch, advance-only: Mac Studio N = 64 at 79.70 against the 4090's
-  N = 15 at 159.2 = **0.50×**.
-- The same Mac Studio rate against the 4090's whole-step rate at N = 15 (135.0): 0.59×.
-
-Sixteen processes do not fit on the 24 GB card. Each process holds 1,562 MiB. In the
-16-process probe, every process failed, 11 of them with a CUDA illegal-address error, at
-a 24,026 MiB peak.
-
-## What differs between the two sides
-
-1. **State and work.** The 4090 advances its own CUDA trajectory. The Macs replay the
-   Metal trajectory over the same steps. Newton iterations match (5 per step), but PCG
-   does not: 71.7 against 61.8 iterations per step. In the private development records,
-   at step 51, Metal's PCG took CUDA's 73 iterations on the recorded CUDA systems and 63
-   on its own. The gap traces to the right-hand sides of late Newton solves.
-2. **Batching.** The 4090 runs separate processes. libuipc's CUDA backend has no batched
-   multi-scene API. The Macs run lanes of one batched grid.
-3. **Host work.** Only the 4090's whole-step rate includes host-side per-step work and readback.
-   Compare advance rates with advance rates.
-4. **Precision.** CUDA uses FP64. Metal uses float-float and FP32. Their results are not
-   bitwise equal (see the [status](README.md#status)).
-5. **Energy.** Energy was not metered for the current build, so no energy figures are
-   given here.
+An earlier version of this page divided these Mac rates by RTX 4090 rates. That comparison
+was withdrawn: the 4090 was timed around `world.advance()` on its own CUDA trajectory (about
+71.7 PCG iterations per step), and the Macs around the GPU step alone while replaying the
+Metal trajectory (61.8). Different boundaries and different work do not give a meaningful
+ratio. The raw 4090 records stay in [`records/rtx4090`](records/rtx4090) as measured; no ratio
+is published until both sides are timed at the same boundary on the same work.
 
 ## Build history on the Mac Studio
 
@@ -125,9 +103,9 @@ them to shader-library hashes.
 
 Rescore the Mac rows with
 `python3 src/backends/metal/tools/window_ab_score.py <dir> <out.json> <baseline-arm>`.
-Rescore the 4090 rows with
-`cd docs/metal/records/rtx4090 && python3 analyze.py score.json n1-nomps n1-nomps-r2 …`.
-Both reproduce the tables above.
+The Mac command reproduces the table above. Rescore the raw 4090 records with
+`cd docs/metal/records/rtx4090 && python3 analyze.py score.json n1-nomps n1-nomps-r2 …`
+(writes `score.json`).
 
 The window rows came from recorded inputs that are not public. To time your own scene:
 
