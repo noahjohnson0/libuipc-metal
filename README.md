@@ -33,21 +33,11 @@ independent scenes as lanes of one grid. The code is in
 
 [Full status](docs/metal/README.md#status)
 
-**Performance against an RTX 4090.** The workload is a 3,721-vertex cloth with 13 boxes,
-over steps 51–200. Counts are solver steps per second. The 4090 ran stock CUDA `pyuipc`
-0.0.30 and was timed inside `world.advance()`. The Macs were timed in the replay tool,
-which runs the engine's GPU step on recorded inputs. That excludes the Python host work
-that `world.advance()` adds.
-
-| | 1 scene | Largest batch |
-|---|---:|---:|
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | **25.50** (0.45×) | **79.70** at 64 lanes (0.50×) |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 16.98 (0.30×) | 33.88 at 64 lanes (0.21×) |
-| RTX 4090 24 GB | **56.15** | 159.2 at 15 processes (16 failed) |
-
-The two sides did not do identical work. The 4090 advanced its own trajectory, at 71.7
-PCG iterations per step. The Macs replayed the Metal trajectory, at 61.8. The raw rows,
-method and caveats are in [docs/metal/performance.md](docs/metal/performance.md).
+**Performance.** No comparison with another GPU is published. An earlier table against an
+RTX 4090 timed the two sides at different boundaries (`world.advance()` on CUDA, the GPU step
+alone on Metal) and on different trajectories, so it was withdrawn until both sides can be timed
+the same way on the same work. Mac figures and their records are in
+[docs/metal/performance.md](docs/metal/performance.md).
 
 **Build and test on macOS.** You need Xcode with the Metal Toolchain, Homebrew, Python
 3.12 and vcpkg. The build uses the Python bindings (`-DUIPC_BUILD_PYBIND=ON`).
