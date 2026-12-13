@@ -1,0 +1,161 @@
+{
+ "workload": "b601-fold-cell cloth fold, flat start, seed 2: one cloth driven by two simulated arms",
+ "units": "SI (m, kg, s, N); world z up; bench top at z = 0",
+ "steps": 23965,
+ "dt_s": 0.004,
+ "gravity": [
+  0.0,
+  0.0,
+  -9.81
+ ],
+ "cloth": {
+  "side": 0.3,
+  "spacing": 0.005,
+  "areal_mass": 0.45,
+  "thickness": 0.004,
+  "yarn_ke": 2000.0,
+  "shear_ke": 60.0,
+  "stretch_mu": 1.0,
+  "stretch_lambda": 1.0,
+  "bend_rigidity": 1.8e-05,
+  "bend_gain": 6.5,
+  "bend_gain_at": [
+   0.001,
+   8,
+   0.005
+  ],
+  "bend_damping_time": 0.001,
+  "mu_self": 0.9,
+  "vertices": 3721,
+  "triangles": 7200,
+  "kappa_hinge_Nm": 4.5e-06,
+  "hinge_factor": 4.0
+ },
+ "contact": {
+  "d_hat_m": 0.002001183617507258,
+  "kappa": 36830.0,
+  "eps_velocity": 0.001,
+  "mu_bench": 0.5,
+  "mu_pad": 1.0,
+  "mu_link": 0.4,
+  "friction_exponent": 0.8,
+  "shape_ke": 1000.0,
+  "contact_kd": 0.001,
+  "drive_ke": 64000.0
+ },
+ "solver": {
+  "newton_max_iterations": 200,
+  "newton_min_iterations": 4,
+  "velocity_tol_m_per_s": 0.01,
+  "step_tol_m": 4e-05,
+  "transrate_tol": 0.0004,
+  "line_search_max_halvings": 8,
+  "ccd_tol": 1.0,
+  "pcg_rel_tol": 0.001,
+  "note": "step_tol_m = velocity_tol x dt, as the engine receives it in each window frame's newton file"
+ },
+ "boxes": {
+  "names": [
+   "bench",
+   "pad_1",
+   "pad_2",
+   "pad_3",
+   "pad_4",
+   "link_1",
+   "link_2",
+   "link_3",
+   "link_4",
+   "link_5",
+   "link_6",
+   "link_7",
+   "link_8"
+  ],
+  "roles": [
+   "static bench",
+   "gripper pad",
+   "gripper pad",
+   "gripper pad",
+   "gripper pad",
+   "arm link",
+   "arm link",
+   "arm link",
+   "arm link",
+   "arm link",
+   "arm link",
+   "arm link",
+   "arm link"
+  ],
+  "half_extents_m": [
+   [
+    0.4,
+    0.35,
+    0.01
+   ],
+   [
+    0.004,
+    0.012,
+    0.03
+   ],
+   [
+    0.004,
+    0.012,
+    0.03
+   ],
+   [
+    0.004,
+    0.012,
+    0.03
+   ],
+   [
+    0.004,
+    0.012,
+    0.03
+   ],
+   [
+    0.03,
+    0.015,
+    0.025
+   ],
+   [
+    0.018,
+    0.018,
+    0.035
+   ],
+   [
+    0.02,
+    0.02,
+    0.065
+   ],
+   [
+    0.022,
+    0.022,
+    0.035
+   ],
+   [
+    0.03,
+    0.015,
+    0.025
+   ],
+   [
+    0.018,
+    0.018,
+    0.035
+   ],
+   [
+    0.02,
+    0.02,
+    0.065
+   ],
+   [
+    0.022,
+    0.022,
+    0.035
+   ]
+  ],
+  "bench_center_m": [
+   0.31,
+   0.0,
+   -0.01
+  ]
+ }
+}

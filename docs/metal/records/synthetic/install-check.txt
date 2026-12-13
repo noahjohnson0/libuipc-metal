@@ -1,0 +1,2 @@
+[2026-12-13 18:15:26.767] [info] Synchronize backend module [metal]'s Polymorphic Memory Resource: 0x204305970->0x204305970
+installed package: uipc Engine("metal") ok

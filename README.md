@@ -1,294 +1,96 @@
 # libuipc-metal
 
-> **This is an unofficial fork of [spiriMirror/libuipc](https://github.com/spiriMirror/libuipc)
-> that adds a native Metal backend for Apple Silicon.** It is not affiliated with or
-> endorsed by the libuipc authors. Everything below the line is the upstream README.
+An unofficial fork of [libuipc](https://github.com/spiriMirror/libuipc) that adds a native
+Metal backend for Apple Silicon. It is not affiliated with or endorsed by the libuipc
+authors. Everything else in this repository is upstream libuipc, merged from its `main`.
 
-**What it is.** `Engine("metal")` runs libuipc's incremental potential contact solver on
-the GPU of an Apple Silicon Mac. It supports one class of scene: a single strain-limiting
-cloth shell, with discrete-shell bending, in frictional IPC contact with fixed or driven
-affine boxes. The whole Newton step runs on the GPU, usually in one command submission: contact
-search, assembly, MAS-preconditioned PCG, CCD and line search. A batched encoder runs many
+`Engine("metal")` runs libuipc's incremental potential contact solver on the GPU of an Apple
+Silicon Mac, for one class of scene: a single strain-limiting cloth shell, with
+discrete-shell bending, in frictional IPC contact with fixed or driven affine boxes. The
+whole Newton step runs on the GPU, usually in one command submission: contact search,
+assembly, MAS-preconditioned PCG, CCD and line search. A batched encoder runs many
 independent scenes as lanes of one grid. The code is in
-[`src/backends/metal`](src/backends/metal).
+[`src/backends/metal`](src/backends/metal), and the
+[backend README](docs/metal/README.md) covers scope and design.
 
-**Status.**
+## Status
 
-- **Runs.** An earlier build of the engine completed a 23,965-step cloth simulation
-  workload. In that single run, the workload's outcome metrics agreed with one CUDA
-  reference run. Those runs are private records.
-- **Byte-exact.**
-  - Batched lanes reproduce the single-scene engine bit for bit.
-  - Each optimization was gated byte-exact on a 150-step window of that workload (per
-    private development records; the public records cover the last six builds).
-  - An M4 Pro and an M5 Max produce identical bytes on that window (public records).
-  - `scripts/metal/gate.sh` checks these properties on a public synthetic scene.
-- **Not byte-exact against CUDA.** Metal uses float-float and FP32 where CUDA uses FP64.
-  From the same recorded CUDA state, one step differs by up to 1.75 µm in cloth position.
-  It reproduces all 48 line-search decisions on 20 recorded CUDA Newton systems.
-- **Not verified.**
-  - Full-run equivalence to CUDA.
-  - Scenes outside the supported scope.
-  - Machines other than the two Macs measured.
+Each item links the committed record behind it. [AGENTS.md](AGENTS.md) states the rules
+those records follow.
 
-[Full status](docs/metal/README.md#status)
+- **Byte-exact on a public synthetic scene.** [`scripts/metal/gate.sh`](scripts/metal/gate.sh)
+  checks that batched lanes reproduce the single-scene engine bit for bit, and that
+  overflowing candidate lists regrow without changing the outputs. It passed after building
+  this tree on a Mac Studio (M5 Max): [record](docs/metal/records/synthetic/gate.log).
+- **Byte-exact on a recorded cloth-fold window.** 150 steps of the
+  [b601-fold-cell](https://github.com/noahjohnson0/b601-fold-cell) cloth fold, published
+  with their inputs and the outputs the Metal backend recorded for them. Six builds,
+  this tree and five earlier ones published as patches, reproduce every step on every lane,
+  at 1 and 64 lanes, on an M5 Max; the two newest also on an M4 Pro:
+  [records](docs/metal/records/window).
+- **One full run, recorded.** An earlier build completed the whole fold workload, 23,965
+  steps of 4 ms, every step converged. Beside it is one CUDA run (stock `pyuipc` 0.0.30 on an
+  RTX 4090). Their cloths end within 0.34 mm per coordinate, after peaking 30.7 mm apart
+  mid-fold, and both folds were judged successful. The distances recompute from committed
+  arrays. The arm controller and scorer of that run are not part of this repository, so it can be
+  rescored but not repeated: [record](docs/metal/records/fold-run).
+- **Not byte-exact against CUDA.** Metal uses float-float and FP32 where CUDA uses FP64,
+  and reduces in a different order. One pair of runs does not establish equivalence.
+- **Not tested** on scenes outside the supported scope, or on other Macs.
 
-**Performance against an RTX 4090.** The workload is a 3,721-vertex cloth with 13 boxes,
-over steps 51–200. Counts are solver steps per second. The 4090 ran stock CUDA `pyuipc`
-0.0.30 and was timed inside `world.advance()`. The Macs were timed in the replay tool,
-which runs the engine's GPU step on recorded inputs. That excludes the Python host work
-that `world.advance()` adds.
+## Performance
 
-| | 1 scene | Largest batch |
+The recorded window, replayed on this tree's build. Solver steps per second summed over
+lanes, from encode to completion; the replay excludes `world.advance()`'s Python host work.
+
+| Machine | 1 scene | 64 scenes in one grid |
 |---|---:|---:|
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | **25.50** (0.45×) | **79.70** at 64 lanes (0.50×) |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 16.98 (0.30×) | 33.88 at 64 lanes (0.21×) |
-| RTX 4090 24 GB | **56.15** | 159.2 at 15 processes (16 failed) |
+| Mac Studio, M5 Max, 40-core GPU, 128 GB | **@S1_6S@** | **@S64_6S@** |
+| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | @P1_6S@ | @P64_6S@ |
 
-The two sides did not do identical work. The 4090 advanced its own trajectory, at 71.7
-PCG iterations per step. The Macs replayed the Metal trajectory, at 61.8. The raw rows,
-method and caveats are in [docs/metal/performance.md](docs/metal/performance.md).
+No comparison with another GPU is published. Ranges, the build history and the commands
+that rerun every row are in [docs/metal/performance.md](docs/metal/performance.md).
 
-**Build and test on macOS.** You need Xcode with the Metal Toolchain, Homebrew, Python
-3.12 and vcpkg. The build uses the Python bindings (`-DUIPC_BUILD_PYBIND=ON`).
-[`scripts/metal/gate.sh`](scripts/metal/gate.sh) is the byte-exact gate. The exact commands are in
-[docs/metal/README.md](docs/metal/README.md#build-and-run-on-macos).
+## Build and run
 
----
-
-# libuipc
-
-[![PyPI version](https://img.shields.io/pypi/v/pyuipc?color=blue)](https://pypi.org/project/pyuipc/)
-[![Downloads](https://static.pepy.tech/badge/pyuipc/month)](https://pepy.tech/projects/pyuipc)
-[![Documentation](https://img.shields.io/badge/docs-spirimirror.github.io%2Flibuipc--doc-green)](https://spirimirror.github.io/libuipc-doc/)
-[![Issues](https://img.shields.io/github/issues/spiriMirror/libuipc)](https://github.com/spiriMirror/libuipc/issues)
-[![License](https://img.shields.io/badge/license-Apache%202.0-red)](LICENSE)
-
-A Cross-Platform Modern C++20 **Lib**rary of **U**nified **I**ncremental **P**otential **C**ontact — both C++ and Python APIs.
-
-Website ➡️ [spirimirror.github.io/libuipc-web](https://spirimirror.github.io/libuipc-web/) ・ Samples ➡️ [github.com/spiriMirror/libuipc-samples](https://github.com/spiriMirror/libuipc-samples/)
-
-![teaser](docs/media/teaser.png)
-
-**Libuipc** is a library that offers a unified **GPU** incremental potential contact framework for simulating the dynamics of **rigid bodies, soft bodies, cloth, threads and fluids, and their strong couplings**. It ensures accurate, **penetration-free frictional contact** and is naturally **differentiable**. Libuipc aims to provide robust and efficient **forward** and **backward** simulations, making it easy for users to integrate with machine learning frameworks, inverse dynamics, robotics, and more.
-
-
-We are **actively** developing Libuipc. Feedback and contributions are welcome!
-
-## Table of Contents
-
-- [libuipc](#libuipc)
-  - [Table of Contents](#table-of-contents)
-  - [What is libuipc?](#what-is-libuipc)
-    - [Why libuipc](#why-libuipc)
-  - [News](#news)
-  - [Catalogue](#catalogue)
-    - [Stiff-GIPC Benchmark Suite (46–51)](#stiff-gipc-benchmark-suite-4651)
-    - [Robotics](#robotics)
-    - [FEM \& Cloth](#fem--cloth)
-    - [Rigid Bodies, Joints \& Coupling](#rigid-bodies-joints--coupling)
-  - [Installation](#installation)
-    - [Python (PyPI)](#python-pypi)
-    - [From Source](#from-source)
-  - [Quick Start (Python)](#quick-start-python)
-  - [Contributing \& Support](#contributing--support)
-  - [License \& Acknowledgments](#license--acknowledgments)
-  - [Citation](#citation)
-
-## What is libuipc?
-
-libuipc is organized in three layers: a friendly scene API on top, a reusable simulation core in the middle, and a fully-parallel CUDA backend underneath.
-
-- **Simulation Interface** — Python and C++ APIs for building scenes: geometry IO (OBJ/MSH/URDF/glTF), constitutions (SNK elasticity, Baraff-Witkin cloth, shell bending, ABD affine bodies, joint systems), contact tabulars, animation scripting, and a Polyscope-based GUI.
-- **Simulation Core** — scene/world/engine abstractions with the incremental-potential Newton solver: implicit time integration, line search with continuous collision detection, frictional contact with scene-adaptive tolerances, and a scene-adaptive kappa corridor.
-- **CUDA Backend** — GPU PCG linear solver with [StiffGIPC MAS (Multi-Level Additive Schwarz) preconditioner](https://dl.acm.org/doi/10.1145/3735126), stackless-BVH collision detection, and per-constitution GPU kernels. By default, a conditional CUDA Graph controls the PCG loop on the GPU, with block replay as the fallback on runtimes without conditional nodes.
-
-### Why libuipc
-
-- **Easy & Powerful**: Libuipc provides an intuitive and unified way to create and access vivid simulation scenes. It supports a variety of object types, including threads, cloth, shells, soft bodies, rigid bodies and fluids (coming soon), and constraints can be added with ease.
-- **Fast & Robust**: Libuipc is designed to run fully in parallel on the GPU, achieving high performance and enabling large-scale simulations. It features a robust and accurate frictional contact model that effectively handles complex frictional scenarios without penetration.
-- **High Flexibility**: Libuipc provides APIs in both Python and C++ and supports both Linux and Windows systems.
-- **Differentiable simulation**: Libuipc computes parameter gradients efficiently on the GPU and supports the optimization of rest shapes, material parameters, initial states, and joint controls using [PyTorch](docs/tutorial/differentiable_simulation.md) or the [native C++ and NumPy interfaces](docs/tutorial/differentiable_native.md).
-
-## News
-
-**2026-11-29**: **Libuipc v1.0.0 is done！** Libuipc simulates rigid and
-deformable bodies, including cloth and rods, in one GPU solver with frictional
-contact and articulated joints. Its differentiable CUDA backend supports
-optimization of rest shapes, material properties, friction coefficients,
-initial states, and joint controls through PyTorch, NumPy, or native C++.
-
-**2026-11-24**: Many thanks to [NVIDIA](https://www.nvidia.cn/) for contributing the CUDA optimizations in PRs #512–#517. Their work substantially improved libuipc’s end-to-end simulation performance.
-
-**2026-8-24**: We preliminarily optimized the CUDA backend, improving the framework's simulation performance across the board — and **Libuipc v1.0 will be ready soon**!
-
-**2026-3-29**: Thanks [Genesis AI](https://genesis-embodied-ai.github.io/) for contributing [AL-IPC](https://simulation-intelligence.github.io/barrier-free/) (Augmented Lagrangian IPC) integration, a Minimal Coordinate Articulated Joint System (ExternalArticulationConstraint) for affine bodies, and the CIBuildWheel cross-platform PyPI packaging pipeline.
-
-**2026-2-13**: [Cursor](https://www.cursor.com/) AI-assisted development support — see `.cursor/` for built-in commands and rules.
-
-**2026-2-7**: `pip install pyuipc` on PyPI (Win/Linux, Python 3.10–3.13, CUDA 12.8).
-
-**2025-11-01**: The prototype implementation of Libuipc was open-sourced ([Stiff-GIPC](https://github.com/KemengHuang/Stiff-GIPC)) as our performance benchmark reference.
-
-**2025-5-23**: [StiffGIPC](https://dl.acm.org/doi/10.1145/3735126) presented at SIGGRAPH 2025.
-
-**2024-11-25**: Libuipc v0.9.0 (Alpha) published — feedback welcome via [Issues](https://github.com/spiriMirror/libuipc/issues) and [PRs](https://github.com/spiriMirror/libuipc/pulls)!
-
-## Catalogue
-
-See the [forward simulation examples](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward)
-and [differentiable optimization examples](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/backward).
-Selected forward scenes support headless benchmarking.
-
-### Stiff-GIPC Benchmark Suite (46–51)
-
-The portable small/standard/stress workloads and same-environment comparison
-protocol are documented in [Testing and Benchmarks](https://spirimirror.github.io/libuipc-doc/development/testing_and_benchmarks/).
-
-- [46: set_case2](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/46_stiff_gipc_benchmark)
-- [47: set_case7](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/47_mas_bunny)
-- [48: set_case1](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/48_abd_fem_cube_stack)
-- [49: set_case4](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/49_pinned_cloth)
-- [50: set_case5](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/50_twisting_bar)
-- [51: set_case6](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/51_cube_wall_cloth)
-
-### Robotics
-
-- [45: robot hand (URDF links + soft constraints + ABD cube)](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/45_robot_hand)
-- [52: four-finger robot hand grasps and places a free ABD apple](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/52_robot_hand_grasp_apple)
-
-### FEM & Cloth
-
-- [3: periodically pressed tetrahedron](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/3_periodically_pressed_tetrahedron)
-- [11: bunny + cloth](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/11_bunny_cloth)
-- [23: Kirchhoff rod bending](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/23_kirchoff_rod_bending)
-- [24: sewing pattern](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/24_sewing_pattern)
-- [34: cloth stack](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/34_cloth_stack)
-- [36: vertex stitch family](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/36_vertex_stitch_family)
-
-### Rigid Bodies, Joints & Coupling
-
-- [2: walking cube](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/2_walking_cube)
-- [6: wrecking balls](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/6_wrecking_balls)
-- [10: ramp sliding](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/10_ramp_sliding)
-- [12: soft transform constraint](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/12_soft_transform_constraint)
-- [17: revolute joint](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/17_affine_body_revolute_joint)
-- [18: pendulum joint](https://github.com/spiriMirror/libuipc-samples/tree/main/examples/forward/18_pendulum_joint)
-
-
-## Installation
-
-### Python (PyPI)
-
-```bash
-pip install pyuipc
-```
-
-The release pipeline builds **Windows / Linux, Python 3.10–3.14** wheels with
-CUDA 12.8. Wheels built from the current source carry the CUDA runtime code they
-use and require a compatible NVIDIA driver, not a locally installed CUDA
-Toolkit. For GPUs served by a packaged SASS image, the driver floor is
-525.60.13 on Linux and 528.33 on Windows; newer CUDA 13 drivers remain backward
-compatible under NVIDIA's
-[CUDA compatibility model](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html).
-Those are the CUDA 12.x minor-compatibility floors when the GPU selects a
-packaged SASS image. A GPU that must JIT the packaged CUDA 12.8 PTX requires at
-least driver 570.124.06 on Linux or 572.61 on Windows.
-
-New wheels contain native code for compute capabilities 7.5, 8.0, 8.6, 8.9,
-and 12.0, plus compute-8.9 PTX for forward JIT on other newer GPUs. The doctor
-distinguishes a selected native SASS image from the PTX path and applies the
-matching driver floor. Diagnose an installation before running a scene:
-
-```bash
-python -m uipc doctor
-python -m uipc doctor --probe-cuda
-```
-
-### From Source
-
-**Prerequisites**: CMake ≥ 3.26, Python ≥ 3.11, CUDA ≥ 12.4, and [vcpkg](https://github.com/microsoft/vcpkg) (XMake ≥ 3.0.5 if you prefer that build path).
-
-```bash
-# 1) vcpkg (once): clone + bootstrap, then point CMake at the toolchain
-git clone https://github.com/microsoft/vcpkg.git
-cd vcpkg && ./bootstrap-vcpkg.bat   # Linux: ./bootstrap-vcpkg.sh
-# set CMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
-
-# 2) clone (samples come along as a submodule)
-git clone https://github.com/spiriMirror/libuipc.git --recurse-submodules
-cd libuipc && mkdir build && cd build
-
-# 3) configure + build (NVCC is slow — use all cores)
-cmake -S .. -DUIPC_BUILD_PYBIND=1
-cmake --build . --config Release -j8   # Linux: add -DCMAKE_BUILD_TYPE=Release
-```
-
-With `UIPC_BUILD_PYBIND=ON`, the Python binding is built **and installed** into the active Python environment. If the install step fails, finish it manually with `cd build/python && pip install .`; to target a specific venv, pass `-DUIPC_PYTHON_EXECUTABLE_PATH=<python.exe>`.
-
-On Linux, a conda environment is recommended: `conda env create -f conda/env.yaml && conda activate uipc_env`, then `conda env config vars set CMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake` before the build commands above.
-
-**XMake alternative**: `xmake f -c && xmake build -j8` (Python binding: `xmake f --pybind=true --python_system=true --python_version=3.11.x -c`).
-
-**Check the install**: `cd python && python uipc_info.py`.
-
-Full guide (incl. Docker and CUDA/driver compatibility notes): [Build & Install](https://spirimirror.github.io/libuipc-doc/build_install/). For the samples' uv-based workflow, see the [libuipc-samples README](https://github.com/spiriMirror/libuipc-samples#readme).
-
-## Quick Start (Python)
-
-For gradient-based design or control with a build of this checkout, see
-the [installation and gradient check](docs/build_install/differentiable.md),
-the [PyTorch example](docs/tutorial/differentiable_simulation.md), and the
-[list of supported physical parameters](docs/specification/differentiable_parameters.md).
-Ordinary forward simulation does not require PyTorch or trajectory recording.
+You need an Apple Silicon Mac with Xcode and its Metal Toolchain, Homebrew, Python 3.12 and
+vcpkg. The build uses the Python bindings (`-DUIPC_BUILD_PYBIND=ON`); the exact commands are
+in [docs/metal/README.md](docs/metal/README.md#build-and-run-on-macos). Then:
 
 ```python
-from uipc.core import Engine, World, Scene
-from uipc.geometry import SimplicialComplexIO, ground, label_surface, label_triangle_orient, flip_inward_triangles
-from uipc.constitution import StableNeoHookean, ElasticModuli
-
-engine = Engine("cuda", "output")
-world  = World(engine)
-scene  = Scene(Scene.default_config())
-scene.contact_tabular().default_model(0.2, 1e8)
-
-mesh = SimplicialComplexIO().read("bunny.msh")
-label_surface(mesh)
-label_triangle_orient(mesh)
-mesh = flip_inward_triangles(mesh)
-StableNeoHookean().apply_to(mesh, ElasticModuli.youngs_poisson(1e6, 0.49), mass_density=1e3)
-
-scene.objects().create("bunny").geometries().create(mesh)
-scene.objects().create("ground").geometries().create(ground(-1.0))
-
-world.init(scene)
-for _ in range(100):
-    world.advance()
-    world.retrieve()
+from uipc import Engine, World
+world = World(Engine("metal"))    # instead of Engine("cuda")
+world.init(scene)                 # a scene within the supported scope
+world.advance(); world.retrieve()
 ```
 
-Optional: enable the MAS preconditioner for stiff FEM scenes with one config line — `config["linear_system"]["fem_preconditioner"] = "mas"`.
+[`scripts/metal/scene.py`](scripts/metal/scene.py) is a complete example. To check a build:
 
-Inspect the validated configuration contract (defaults, units, ranges,
-selectors, lifecycle, and backend consumers) with `python -m uipc
-config-schema`, or read the [Scene Configuration
-Reference](https://spirimirror.github.io/libuipc-doc/specification/scene_config/).
+```bash
+scripts/metal/gate.sh build .scratch/gate .venv/bin/python     # synthetic scene, byte-exact
+bash scripts/metal/fetch_workload.sh .scratch/workload          # published window inputs
+python3 docs/metal/records/fold-run/compare.py                  # rescore the full run
+```
 
-## Contributing & Support
+Before a push, `python3 scripts/metal/check_docs.py` checks that every record these docs
+cite exists.
 
-- **Bugs & features**: file an [Issue](https://github.com/spiriMirror/libuipc/issues); questions and ideas go to [Discussions](https://github.com/spiriMirror/libuipc/discussions).
-- **Pull requests** are welcome — CI runs the full simulation suite, please keep it green.
-- **For maintainers**: `.cursor/` holds AI-assisted build/test/commit/PR commands and style rules; `agent_docs/` documents the architecture.
+## Upstream
 
-## License & Acknowledgments
+libuipc is developed at [spiriMirror/libuipc](https://github.com/spiriMirror/libuipc). For
+everything outside the Metal backend (the CUDA backend, the scene API, installation,
+examples and news) see the [upstream README](https://github.com/spiriMirror/libuipc#readme)
+and the [libuipc documentation](https://spirimirror.github.io/libuipc-doc/).
 
-libuipc is released under the **Apache License 2.0** (see [LICENSE](LICENSE)).
+libuipc is led by [Kemeng Huang](https://kemenghuang.github.io/) and Professor
+[Taku Komura](https://www.cs.hku.hk/~taku) (The University of Hong Kong), in collaboration
+with Professor [Minchen Li](https://www.cs.cmu.edu/~minchenl/) (Carnegie Mellon
+University), with support from TransGP. It builds on the GPU IPC project by Kemeng Huang.
+The Metal backend ports their solver and would not exist without it.
 
-This project is led by [Kemeng Huang](https://kemenghuang.github.io/) and Professor [Taku Komura](https://www.cs.hku.hk/~taku) (The University of Hong Kong), in collaboration with Professor [Minchen Li](https://www.cs.cmu.edu/~minchenl/) (Carnegie Mellon University), with comprehensive support from TransGP. It builds upon the GPU IPC project, originally developed and continuously optimized by Kemeng Huang. We also thank the many open-source contributors, with special thanks to Xinyu Lu, who initially worked with us at TransGP and helped a lot in this project.
+### Citation
 
-## Citation
-
-If you use **Libuipc** in your project, please cite our works:
+If you use libuipc, including through this fork, please cite the upstream authors' works:
 
 ```bibtex
 @article{stiffgipc2025,
@@ -335,3 +137,10 @@ If you use **Libuipc** in your project, please cite our works:
       numpages = {18}
 }
 ```
+
+### License
+
+libuipc is released under the [Apache License 2.0](LICENSE), and so is this fork's Metal
+backend. [NOTICE](NOTICE) keeps upstream's notices unchanged and adds one paragraph about
+this fork. Upstream files that the fork modified start with the line "Modified for the
+Metal backend, 2026."

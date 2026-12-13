@@ -1,10 +1,11 @@
 # Testing gates
 
 There are two kinds of check. Regression gates ask whether a change kept the backend's own
-output bytes. Equivalence checks ask how close the backend is to CUDA. Only the first kind
-can run from this repository alone.
+output bytes. They run from this repository on any supported Mac. The comparison with CUDA
+asks how close the backend's results are to CUDA's. It is a recorded run whose arrays are
+committed and can be rescored.
 
-## 1. Byte-exact regression gate (public)
+## 1. Byte-exact regression gates
 
 [`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) runs on the synthetic scene in
 [`scripts/metal/scene.py`](../../scripts/metal/scene.py). In that scene a 41 × 41 cloth rests
@@ -27,42 +28,37 @@ of 4 ms. The gate compares these outputs, byte for byte:
 | Overflow regrowth | Starting from 128-entry active and swept lists, lists overflow and regrow, and their steps repeat. At least one regrowth must occur. Each step's public outputs must equal the default run's. |
 | Overflow refusal | At the busiest step, a replay with a too-small active or swept list must stop with that list's overflow flag set and no outputs. |
 
-The private development workflow used the same checks on 150 recorded steps of the
-private cloth workload, at 1 and 64 lanes, plus four forced-overflow capacity pairs. A
-kernel change landed only if all of them passed. Those records are summarized in
-[performance.md](performance.md).
+The same replay runs on the published 150-step window of the fold workload
+([performance.md](performance.md#workload-and-window)). `window` compares every lane of every
+step with the recorded outputs and stops at the first difference, so each timing record in
+[records/window](records/window) is also a byte-exact check of the build it timed, at 1 and
+at 64 lanes. Builds 1 to 6 of the performance history all pass it on a Mac Studio (M5 Max),
+and builds 5 and 6 also on a MacBook Pro (M4 Pro).
 
-## 2. Equivalence to CUDA (needs the private workload and a CUDA machine)
+## 2. Full-run comparison with CUDA (recorded)
 
-These checks were written before their measurements. They are reported here as method and
-results. Their inputs are not in this repository.
+[records/fold-run](records/fold-run) holds one full run of the fold workload on Metal and
+one on CUDA (stock `pyuipc` 0.0.30 on an RTX 4090, Ubuntu 24.04). Both ran the same
+workload from the same start and seed, for about 96 s of simulated time. The Metal run
+took 23,965 steps of 4 ms, and every step converged (5.42 Newton iterations on average, 42 at
+most).
 
-**Recorded systems.** Newton systems (matrix, right-hand side, preconditioner inputs) and
-line-search trials were captured from stock CUDA at two loaded steps. Metal had to
-reproduce every Newton exit and every accept/reject decision. Result: all 20 systems and
-48 decisions were reproduced.
+The cell's closed-loop arm controller drove the boxes in both runs, so each run's box
+trajectories responded to its own cloth. The controller and the Metal build that ran (an earlier
+build of this backend) are not part of this repository, so the runs cannot be repeated from
+it. What can be checked:
 
-**Per-step gate.** The engine starts from a recorded CUDA state. Its accepted cloth and
-friction must equal CUDA's, or lie within CUDA's own restart repeat spread. That spread is
-54.6 nm and 0.125% friction at the first step, and 213 nm and 0.181% at the second.
-Result: not met. The default build differs by 1.75 µm and 4.4%, and by 0.50 µm and 0.40%.
-The opt-in `UIPC_CONTACT_PRECISION=6` reduces this to 529 nm and 399 nm. Most of the
-first-solve difference traces to FP32 rounding in the lagged friction frames and matrix
-blocks of a few cloth vertices with many simultaneous contacts.
+- **Cloth and pad-force distances.** `compare.py` recomputes them from the committed
+  arrays. Per coordinate, the two cloths differ by at most 30.7 mm (at 33.3 s) and by
+  0.34 mm at the last common frame (95.8 s), with 0.095 mm RMS there. Pad normal forces
+  differ by at most 3.36 N (0.32 N RMS) over 23,953 matched steps.
+- **Fold outcome.** `outcome.json` keeps both runs' outcome metrics as the cell's scorer
+  recorded them: both folds were judged successful (fold-outline IoU 0.922 on Metal and
+  0.920 on CUDA, layers exact on both), and both failed the same physics check
+  (`glitch.pop`). The scorer is part of the cell, so these values can be read but not
+  recomputed here.
 
-**Noise clouds (supplementary).** A Gaussian perturbation of σ = 10⁻¹⁵ m on the start pose
-moves the first checkpoint by 23–1,021 nm. The upper end is far beyond the CUDA repeat
-spread (54.6 nm), so
-at that step a pose difference cannot separate an arithmetic error from chaotic growth.
-
-**Outcome equivalence (chaotic regime).** The method runs eight full-length Metal runs,
-each with a different σ = 10⁻¹⁵ m start perturbation. It compares them with every
-available CUDA run of the same workload, using:
-
-- Wilson intervals on rates of binary outcomes;
-- bootstrap intervals with stated margins on continuous outcome metrics;
-- final-pose distances, Metal to CUDA, judged against Metal to Metal.
-
-Result for mode 6: 11 of 13 outcome metrics passed and two failed. The default mode has
-not been through this test.
-Equivalence over a full run is therefore not established.
+This is one run on each backend. Trajectories of this workload diverge chaotically, so one
+pair of runs does not establish equivalence, and the run predates the six builds timed in
+[performance.md](performance.md). Metal is not bitwise equal to CUDA: it uses float-float
+and FP32 arithmetic where CUDA uses FP64, and reduces in a different order.

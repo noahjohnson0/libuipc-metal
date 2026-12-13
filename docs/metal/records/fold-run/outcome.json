@@ -1,0 +1,128 @@
+{
+ "metal": {
+  "policy_success": true,
+  "judge_success": true,
+  "judge": {
+   "panels": [
+    1,
+    4
+   ],
+   "iou": 0.92168,
+   "layers_exact": 1.0,
+   "order_frac": 1.0,
+   "stack_ok": true,
+   "edge_mean_mm": 3.64063,
+   "edge_p95_mm": 5.10977,
+   "edge_max_mm": 5.16197,
+   "corner_mm": 6.58754,
+   "height_p95_mm": 26.46734,
+   "standing_frac": 0.0,
+   "off_bench_frac": 0.0,
+   "shape": "parallel",
+   "rect_size_mm": [
+    306.4,
+    79.3
+   ]
+  },
+  "gate_pass": false,
+  "gate_failed": [
+   "glitch.pop"
+  ],
+  "gate_skipped": [
+   "glitch.freefall"
+  ],
+  "gate_sections": {
+   "grasp": "PASS",
+   "penetration": "PASS",
+   "glitch": "FAIL",
+   "arm": "PASS"
+  },
+  "sim_s": 95.862,
+  "failure": "",
+  "crash": "",
+  "steps": 23965,
+  "newton_mean": 5.421740037554767,
+  "newton_max": 42,
+  "nonconverged_steps": 0
+ },
+ "cuda": {
+  "policy_success": true,
+  "judge_success": true,
+  "judge": {
+   "panels": [
+    1,
+    4
+   ],
+   "iou": 0.92023,
+   "layers_exact": 1.0,
+   "order_frac": 1.0,
+   "stack_ok": true,
+   "edge_mean_mm": 3.67156,
+   "edge_p95_mm": 5.16961,
+   "edge_max_mm": 5.22848,
+   "corner_mm": 6.75525,
+   "height_p95_mm": 26.47333,
+   "standing_frac": 0.0,
+   "off_bench_frac": 0.0,
+   "shape": "parallel",
+   "rect_size_mm": [
+    306.0,
+    79.3
+   ]
+  },
+  "gate_pass": false,
+  "gate_failed": [
+   "glitch.pop"
+  ],
+  "gate_skipped": [
+   "glitch.freefall"
+  ],
+  "gate_sections": {
+   "grasp": "PASS",
+   "penetration": "PASS",
+   "glitch": "FAIL",
+   "arm": "PASS"
+  },
+  "sim_s": 95.814,
+  "failure": "",
+  "crash": ""
+ },
+ "controls_match": {
+  "start": true,
+  "seed": true,
+  "physics_gate_options": true
+ },
+ "cloth": {
+  "matched_frames": 2994,
+  "frames_metal": 2995,
+  "frames_cuda": 2994,
+  "peak_time_s": 33.311999999949045,
+  "max_abs_m": 0.03069568471983075,
+  "final_common_time_s": 95.80800000093343,
+  "last_common_max_abs_m": 0.00033988989889621735,
+  "last_common_rms_m": 9.473691875346767e-05
+ },
+ "sensor_samples": {
+  "matched": 23953,
+  "metal": 23965,
+  "cuda": 23953
+ },
+ "pad_forces": {
+  "pad_N": {
+   "max_abs_N": 3.363552054310045,
+   "rms_N": 0.32234826344351236
+  },
+  "pad_Ft": {
+   "max_abs_N": 0.9190437915072271,
+   "rms_N": 0.06271150218768168
+  },
+  "pad_Ft_sum": {
+   "max_abs_N": 0.9190437915072271,
+   "rms_N": 0.06271150218768168
+  },
+  "pad_muN": {
+   "max_abs_N": 3.363552054310045,
+   "rms_N": 0.32234826344351236
+  }
+ }
+}

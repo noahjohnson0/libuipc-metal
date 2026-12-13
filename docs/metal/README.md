@@ -4,10 +4,10 @@ This fork of [libuipc](https://github.com/spiriMirror/libuipc) adds a native Met
 backend, selected with `Engine("metal")`. It runs the incremental potential contact
 solver for cloth in contact with affine bodies on the GPU of an Apple Silicon Mac. It is
 an unofficial, independent port. It is not affiliated with or endorsed by the libuipc
-authors. It is based on upstream tag `v0.0.30`, commit
-[`6c288d9a`](https://github.com/spiriMirror/libuipc/commit/6c288d9af54b496bc6232a0d77c3d04fe19c664a),
-the release published on PyPI as `pyuipc` 0.0.30. A local build reports the version in
-upstream's `pyproject.toml` at that commit, 0.9.0.
+authors. It tracks upstream `main` by merging it, without rewriting the fork's own commits.
+The last merge brought in upstream commit
+[`7df8a383`](https://github.com/spiriMirror/libuipc/commit/7df8a3831fd2b0302ea3392a4f665dd44e43092c)
+(2026-12-13).
 
 - [Scope](#scope)
 - [Status](#status)
@@ -44,79 +44,55 @@ notes cover each stage: [design.md](design.md).
 
 ## Status
 
-**What runs.** An earlier build of the registered engine completed a 95.9 s cloth
-simulation workload of 23,965 steps at 4 ms. The workload has a 3,721-vertex cloth and 13
-fixed or driven boxes. In that single run, the workload's outcome metrics agreed with one
-CUDA reference run. Those runs are private records. The synthetic scene in this
-repository runs through the same engine and is the public test case.
+Every statement here is backed by a committed record that a reader can rerun or rescore.
 
 **What is byte-exact.** Byte-exact here means identical bytes in the accepted positions,
 the contact counts, the contact incidence and the contact forces.
 
-- The batched encoder reproduces the single-scene engine on every lane, at 1 and 64 lanes.
-- Each kernel optimization in the development history was accepted only if it left
-  those bytes unchanged on 150 recorded steps of the workload, at 1 and at 64 lanes. The
-  public records hold the A/B runs of the last six builds. Every lane of every pass in
-  them matched.
-- An M5 Max and an M4 Pro reproduced the same recorded outputs for those 150 steps
-  (the `machine.txt` tree hashes match, and every lane verified).
-- When a candidate list overflows, the engine regrows it and repeats the step. On the
-  synthetic scene the public outputs then match a run without overflow byte for byte.
+- **Synthetic scene.** [`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) runs it
+  through `Engine("metal")` and checks that the batched encoder reproduces the engine on
+  every lane at 1 and 64 lanes, and that an overflowing candidate list regrows and repeats
+  its step with unchanged public outputs. It passed after building this tree on a Mac Studio
+  (M5 Max), and the installed package loaded the engine:
+  [records/synthetic](records/synthetic/gate.log).
+- **Fold workload window.** 150 recorded steps of a cloth fold, published with their
+  inputs and expected outputs. Builds 1 to 6 of the performance history, this tree
+  included, reproduce every step on every lane at 1 and 64 lanes on a Mac Studio (M5 Max),
+  and builds 5 and 6 also on a MacBook Pro (M4 Pro), whose compiler emits different shader
+  bytes: [records/window](records/window), [method](performance.md#how-it-is-timed).
 
-[`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) checks these properties on the
-public synthetic scene. It passed from a fresh clone of this repository on a Mac Studio
-(M5 Max), and the installed package ran the example: [records/synthetic](records/synthetic/gate.log).
+**Full run, recorded.** An earlier build of this backend completed the whole fold workload,
+23,965 steps of 4 ms, with every step converged. One CUDA run (stock `pyuipc` 0.0.30) is
+recorded beside it. Their cloths end 0.34 mm apart at most, per coordinate, after peaking
+at 30.7 mm mid-fold, and the cell's scorer judged both folds successful. The arm controller
+and scorer that drove and judged these runs are not part of this repository, so the runs
+can be rescored but not repeated: [gates.md](gates.md#2-full-run-comparison-with-cuda-recorded),
+[records/fold-run](records/fold-run).
 
-**What is not byte-exact, or not verified.** Metal is *not* bitwise equal to CUDA. Its
-reductions run in a different order, and it uses float-float and FP32 arithmetic where
-CUDA uses FP64.
+**What is not byte-exact, or not verified.**
 
-- **Recorded CUDA systems.** On 20 Newton systems recorded from CUDA at two loaded steps,
-  the Metal solver reproduced all 48 of CUDA's line-search accept/reject decisions.
-- **Single steps.** Started from the CUDA state at those two steps, the engine's
-  accepted cloth differs from CUDA's by at most 1.75 µm and 0.50 µm. Its per-vertex
-  friction differs by 4.4% and 0.40% relative L2. A CUDA run restarted from the same
-  state repeats itself to within 55 nm and 0.13%, and 213 nm and 0.18%. The single-step
-  difference is therefore larger than CUDA's own repeat spread.
-- **Full workload.** Equivalence to CUDA over the whole run is not established. The
-  trajectories diverge chaotically, as two CUDA runs do. A written outcome-equivalence
-  test compared eight perturbed Metal runs with three CUDA runs. It ran only for an opt-in
-  higher-precision contact mode, `UIPC_CONTACT_PRECISION=6`, and that mode failed two of
-  its thirteen metrics. The default mode has not been through that test.
-- **Builds measured.** The full-length run and the single-step comparisons used earlier
-  builds. Each later change was gated byte-exact on the 150-step window. None was
-  re-checked over the full run.
-- **Workload coverage.** Only the workload above and the synthetic scene have been run.
-  Other scenes within the supported scope have not been tested.
-
-The workload and its CUDA captures are private and are not in this repository. The
-records here keep the measured rows, the derived numbers and the commands. The
-[gates document](gates.md) gives the per-step and outcome methods.
+- Metal is *not* bitwise equal to CUDA. Its reductions run in a different order, and it
+  uses float-float and FP32 arithmetic where CUDA uses FP64. One pair of full runs does not
+  establish equivalence, and none of the six timed builds has been run over the full
+  workload.
+- Only the fold workload and the synthetic scene have been run. Other scenes within the
+  supported scope have not been tested.
+- Only the two Macs above have run the window, and only the Mac Studio the gate.
 
 ## Performance
 
-Throughput on that cloth workload over steps 51–200 (150 steps, 5 Newton iterations
-per step). "Advance" counts only the time inside the solver step. Higher is better.
+The window replay on this tree's build (build 6), in solver steps per second summed over
+lanes, from encode to completion. It runs the engine's GPU step on the recorded inputs of
+each step and does not include `world.advance()`'s Python host work. Higher is better.
 
-The Mac rates come from the replay tool (`src/backends/metal/tools/window`). It runs the
-engine's GPU step on recorded inputs for each step, from encode to completion. It does not
-include `world.advance()`'s Python host work: reading the scene, the animator and
-`retrieve()`. The 4090 rates time `world.advance()` itself. This repository publishes no
-`world.advance()` rate for Metal.
+| Machine | Scenes in flight | Advance steps/s |
+|---|---:|---:|
+| Mac Studio, M5 Max, 40-core GPU, 128 GB | 1 | **@S1_6S@** |
+| Mac Studio, M5 Max, 40-core GPU, 128 GB | 64 (one batched grid) | **@S64_6S@** |
+| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 1 | @P1_6S@ |
+| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 64 (one batched grid) | @P64_6S@ |
 
-| Machine | Scenes in flight | Advance steps/s | Relative to RTX 4090 |
-|---|---:|---:|---:|
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | 1 | **25.50** | 0.45× |
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | 64 (one batched grid) | **79.70** | 0.50× of the 4090 at 15 |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 1 | 16.98 | 0.30× |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 64 (one batched grid) | 33.88 | 0.21× of the 4090 at 15 |
-| RTX 4090 (24 GB), Ryzen 9 9950X, stock CUDA `pyuipc` 0.0.30 | 1 | **56.15** | 1 |
-| RTX 4090, same host | 15 processes under MPS (a 16-process probe failed) | 159.2 | 1 |
-
-These are not identical work. The 4090 advanced its own CUDA trajectory and averaged 71.7
-PCG iterations per step. The Macs replayed recorded inputs from the Metal trajectory over
-the same steps and averaged 61.8. Each Mac row is the mean of interleaved repeats, and every
-lane of every repeat matched the expected bytes. [Method, ranges and raw rows](performance.md)
+[Method, ranges, build history and how to rerun](performance.md)
 
 ## Build and run on macOS
 
@@ -202,5 +178,5 @@ differing check:
    outputs must match the first run's byte for byte. A direct replay must refuse a truncated
    list.
 
-The CUDA comparisons and the full-workload tests need the private workload and a CUDA
-machine. [gates.md](gates.md) describes them.
+To check a build on the fold workload's window as well, fetch its inputs and replay it:
+[performance.md](performance.md#reproduce).

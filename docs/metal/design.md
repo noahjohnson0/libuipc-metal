@@ -52,19 +52,21 @@ doubles the list and repeats the step from its saved start pose.
   after subtracting a local origin in float-float. Contact distance and CCD arithmetic
   use float-float where an FP32 result could move a feasibility decision.
 - **Opt-in mode.** `UIPC_CONTACT_PRECISION=6` stores lagged friction frames and normal
-  contact Hessian blocks as float pairs. It narrows the single-step distance to CUDA. In
-  development measurements it cost about 5% GPU time, which is not in these records.
+  contact Hessian blocks as float pairs. Its accuracy and cost are not measured in the
+  published records, and the gate does not run it.
 - **Compilation.** Shaders are compiled with `-fno-fast-math`. Reductions use fixed trees
   and fixed orders: contact lists are canonically ordered, and incidence lists are
-  counting-sorted. The output is therefore reproducible bit for bit across runs, lane
-  counts and the two Apple GPUs measured. It is not bitwise equal to CUDA's FP64 path.
+  counting-sorted. The output is therefore reproducible bit for bit across runs and lane
+  counts, and on the two Apple GPUs measured
+  ([records/window](records/window)). It is not bitwise equal to CUDA's FP64 path.
 
 ## Performance work
 
-Every optimization that changed a kernel had to leave the accepted pose, contact counts,
-incidence and forces byte-identical on the 150-step window before it landed. The
-optimizations that landed are listed below. [performance.md](performance.md) has the
-throughput history.
+The optimizations that landed are listed below. The last six are the six builds of the
+performance history: builds 1 to 5 are patches in
+[`scripts/metal/builds`](../../scripts/metal/builds), and build 6 is this tree. Each of them reproduces the accepted pose, contact counts, incidence and forces
+of the published 150-step window byte for byte, on every lane
+([records/window](records/window)). [performance.md](performance.md) has their throughput.
 
 - Reuse of the accepted trial's contact query.
 - Routed material terms read in place.
