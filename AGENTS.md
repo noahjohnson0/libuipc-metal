@@ -25,9 +25,9 @@ distances, ratios) has to be reproducible by someone else from what is committed
 - **Measure the shipped path.** A published number comes from code a user can run, and the
   commands that produce it are documented next to it.
 - **Same-machine, like-for-like comparisons.** A comparison with another backend or GPU uses
-  the same inputs, solver settings and timing boundary, and its records are committed. A
-  number from another machine or another input is labelled as such. If no committed
-  comparison exists, none is published.
+  the same inputs, solver settings, amount of work and timing boundary, and its records are
+  committed. A number from another machine is labelled as such and must still match all of
+  those. If no committed like-for-like comparison exists, none is published.
 - **Exactness travels with speed.** A faster build counts only if every lane of every replayed
   step reproduces the recorded outputs byte for byte (`window`, `scripts/metal/gate.sh`). A
   change that alters numerics on purpose re-records the expected outputs in its own commit
