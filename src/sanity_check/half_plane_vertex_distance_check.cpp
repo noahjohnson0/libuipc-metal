@@ -1,3 +1,4 @@
+// Modified for the Metal backend, 2026.
 #include <uipc/core/contact_model.h>
 #include <context.h>
 #include <uipc/common/range.h>

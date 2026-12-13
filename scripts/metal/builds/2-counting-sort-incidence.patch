@@ -1,0 +1,264 @@
+--- a/src/backends/metal/engine/resident_material.h
++++ b/src/backends/metal/engine/resident_material.h
+@@ -12,7 +12,7 @@
+     };
+     Layout m;
+     Buffer layout, inertia, edges, stencil, bendCoeffs, membrane, affine, kind,
+-        df, dm, db, da, bendCount;
++        df, dm, db, da;
+     MaterialProgram(id<MTLDevice> device, Buffer modes, Buffer ids)
+     {
+         auto mode = static_cast<const unsigned*>(modes.contents);
+@@ -34,7 +34,6 @@
+         m.femScalarOffset = static_cast<const unsigned*>(ids.contents)[0];
+         m.stretchMode     = 2.f;
+         layout            = SurfaceProgram::bytes(device, &m, sizeof(m));
+-        bendCount         = SurfaceProgram::bytes(device, &m.bend, sizeof(m.bend));
+         auto floats       = [&](unsigned count)
+         { return SurfaceProgram::alloc(device, 4ull * count); };
+         inertia    = floats(4 * m.fem);
+@@ -56,9 +55,7 @@
+             m.fem + m.bend + m.membrane + m.affine,
+             {rows, ids, types, layout, inertia, edges, stencil, bendCoeffs, membrane, affine, kind});
+         run(@"fem_inertia", m.fem, {inertia, df});
+-        // 16 lanes per hinge, padded to whole 32-lane SIMD groups (see cloth.metal).
+-        run(@"resident_bending_coop", (16 * m.bend + 31) / 32 * 32,
+-            {edges, stencil, bendCoeffs, db, bendCount});
++        run(@"bending_local", m.bend, {edges, stencil, bendCoeffs, db});
+         run(@"membrane_derivatives", m.membrane, {membrane, dm});
+         run(@"affine_derivatives", m.affine, {affine, kind, da});
+         // The matrix reads the routed terms straight from df/dm/db/da
+--- a/src/backends/metal/engine/resident_matrix.h
++++ b/src/backends/metal/engine/resident_matrix.h
+@@ -43,7 +43,7 @@
+         , capacity(maxBlocks)
+     {
+         if(restrictionEntries)
+-            restrictionMasks = SurfaceProgram::alloc(d, 18 * sizeof(uint32_t) * restrictionEntries);
++            restrictionMasks = SurfaceProgram::alloc(d, 17 * sizeof(uint32_t) * restrictionEntries);
+         stiffness     = k;
+         unsigned normalPrecision = contactPrecision & 3;
+         precision     = SurfaceProgram::bytes(d, &normalPrecision, 4);
+--- a/src/backends/metal/engine/resident_matrix.metal
++++ b/src/backends/metal/engine/resident_matrix.metal
+@@ -359,10 +359,7 @@
+     uint chosen=0, levels=0;
+     for(uint k=0;k<l.levels;++k) if(map[k*l.vertices+v]==node) {chosen=k; ++levels;}
+     bool fallback=degree>32 || levels>1;
+-    // Stride 18: 16 column masks, the fallback flag, then the row start, so
+-    // matrix_galerkin_masked reaches the matrix in one dependent load.
+-    masks[18*a+16]=uint(fallback);
+-    masks[18*a+17]=rows[b];
++    masks[17*a+16]=uint(fallback);
+     if(fallback) return;
+     uint bits[16]={};
+     if(levels) for(uint j=0;j<degree;++j) {
+@@ -371,74 +368,32 @@
+         uint column=map[chosen*l.vertices+u];
+         if(column/16==node/16) bits[column%16]|=1u<<j;
+     }
+-    for(uint c=0;c<16;++c) masks[18*a+c]=bits[c];
++    for(uint c=0;c<16;++c) masks[17*a+c]=bits[c];
+ }
+ 
+-// Up to four leading masked terms of one vertex, loaded ahead of their adds.
+-struct GalerkinTerms { DF t[4]; uint n, rest; };
+-inline GalerkinTerms galerkin_terms(device const DF* matrix, uint bits, uint begin, uint cmp) {
+-    GalerkinTerms g;
+-    g.n=min(popcount(bits),4u);
+-    uint j0=bits?ctz(bits):0; bits&=bits-1;
+-    uint j1=bits?ctz(bits):j0; bits&=bits-1;
+-    uint j2=bits?ctz(bits):j0; bits&=bits-1;
+-    uint j3=bits?ctz(bits):j0; bits&=bits-1;
+-    g.rest=bits;
+-    g.t[0]=matrix[9*(begin+j0)+cmp]; g.t[1]=matrix[9*(begin+j1)+cmp];
+-    g.t[2]=matrix[9*(begin+j2)+cmp]; g.t[3]=matrix[9*(begin+j3)+cmp];
+-    return g;
+-}
+-
+-// Each thread sums its masked terms over the node's vertices in list order.
+-// The loads run ahead: entry metadata two vertices ahead and the first four
+-// terms one vertex ahead. The DF adds keep the same operands in the same order.
+ kernel void matrix_galerkin_masked(device const uint* rows, device const uint* cols,
+     device const DF* matrix, constant SparseLayout& l, device const uint* map,
+     device const uint* offsets, device const uint* vertices, device const uint* masks,
+     device float2* dense, uint i [[thread_position_in_grid]]) {
+     uint node=i/(48*3), c=i%48, cmp=3*(i/48%3)+c%3;
+     DF value;
+-    uint first=offsets[node], last=offsets[node+1];
+-    if(first<last) {
+-        uint a1=min(first+1,last-1);
+-        uint fall0=masks[18*first+16], bits0=masks[18*first+c/3], begin0=masks[18*first+17];
+-        uint fall1=masks[18*a1+16], bits1=masks[18*a1+c/3], begin1=masks[18*a1+17];
+-        GalerkinTerms next=galerkin_terms(matrix,fall0?0:bits0,begin0,cmp);
+-        for(uint a=first;a<last;++a) {
+-            uint a2=min(a+2,last-1);
+-            uint fall2=masks[18*a2+16], bits2=masks[18*a2+c/3], begin2=masks[18*a2+17];
+-            GalerkinTerms cur=next;
+-            next=galerkin_terms(matrix,fall1?0:bits1,begin1,cmp);
+-            if(fall0) {
+-                uint v=vertices[a], b=l.femOffset/3+v, target=(node/16)*16+c/3;
+-                for(uint j=rows[b];j<rows[b+1];++j) {
+-                    uint u=cols[j]-l.femOffset/3;
+-                    if(u>=l.vertices) continue;
+-                    for(uint k=0;k<l.levels;++k)
+-                        if(map[k*l.vertices+v]==node && map[k*l.vertices+u]==target)
+-                            value=value+matrix[9*j+cmp];
+-                }
+-            } else {
+-                if(cur.n>0) value=value+cur.t[0];
+-                if(cur.n>1) value=value+cur.t[1];
+-                if(cur.n>2) value=value+cur.t[2];
+-                if(cur.n>3) value=value+cur.t[3];
+-                uint bits=cur.rest;
+-                while(bits) {
+-                    uint j0=ctz(bits); bits&=bits-1;
+-                    bool h1=bits!=0; uint j1=h1?ctz(bits):j0; bits&=bits-1;
+-                    bool h2=bits!=0; uint j2=h2?ctz(bits):j0; bits&=bits-1;
+-                    bool h3=bits!=0; uint j3=h3?ctz(bits):j0; bits&=bits-1;
+-                    DF t0=matrix[9*(begin0+j0)+cmp], t1=matrix[9*(begin0+j1)+cmp];
+-                    DF t2=matrix[9*(begin0+j2)+cmp], t3=matrix[9*(begin0+j3)+cmp];
+-                    value=value+t0;
+-                    if(h1) value=value+t1;
+-                    if(h2) value=value+t2;
+-                    if(h3) value=value+t3;
+-                }
++    for(uint a=offsets[node];a<offsets[node+1];++a) {
++        uint v=vertices[a], b=l.femOffset/3+v, begin=rows[b];
++        if(masks[17*a+16]) {
++            uint target=(node/16)*16+c/3;
++            for(uint j=begin;j<rows[b+1];++j) {
++                uint u=cols[j]-l.femOffset/3;
++                if(u>=l.vertices) continue;
++                for(uint k=0;k<l.levels;++k)
++                    if(map[k*l.vertices+v]==node && map[k*l.vertices+u]==target)
++                        value=value+matrix[9*j+cmp];
+             }
+-            fall0=fall1; bits0=bits1; begin0=begin1;
+-            fall1=fall2; bits1=bits2; begin1=begin2;
++        } else {
++            uint bits=masks[17*a+c/3];
++            while(bits) {
++                value=value+matrix[9*(begin+ctz(bits))+cmp];
++                bits&=bits-1;
++            }
+         }
+     }
+     dense[i]=float2(value.h,value.l);
+--- a/src/backends/metal/geometry/cloth.metal
++++ b/src/backends/metal/geometry/cloth.metal
+@@ -115,93 +115,3 @@
+     x[2]={float3(edges[3*i]),float3(0)}; x[3]={float3(edges[3*i+2]),float3(0)};
+     bending_element(x,stencil[i],material[i],result+102*i);
+ }
+-
+-// bending_local with 16 lanes per hinge. Lane j < 12 builds Hessian column j
+-// from jet j. Each Jacobi rotation is shared out by row: lane k updates
+-// h[k][i], h[k][j] and their mirrors and q[k][i], q[k][j]. Lanes i and j
+-// update the diagonals, and lane 12 zeroes h[i][j]. Every element gets the
+-// same operations in the same order as bending_element, so the result is
+-// bit-identical. The host pads the width to whole SIMD groups, so every lane
+-// reaches every barrier. Padding hinges compute nothing and write nothing.
+-kernel void resident_bending_coop(device const packed_float3* edges,device const int4* stencil,
+-                                  device const float2* material,device float* result,
+-                                  constant uint& count,
+-                                  uint i [[thread_position_in_grid]],
+-                                  uint t [[thread_position_in_threadgroup]]) {
+-    threadgroup float hs[8][144], qs[8][144];
+-    threadgroup float* H=hs[t/16];
+-    threadgroup float* Q=qs[t/16];
+-    uint hinge=i/16;
+-    int k=int(t%16);
+-    bool live=hinge<count;
+-    uint e=live?hinge:0;
+-    Jet x[4];
+-    x[0]={float3(edges[3*e+1]),float3(0)}; x[1]={float3(0),float3(0)};
+-    x[2]={float3(edges[3*e]),float3(0)}; x[3]={float3(edges[3*e+2]),float3(0)};
+-    float3 ev=x[2].v-x[1].v;
+-    float3 n=cross(ev,x[0].v-x[1].v),m=cross(x[3].v-x[1].v,ev);
+-    float theta=atan2(dot(cross(n,m),normalize(ev)),dot(n,m));
+-    float2 mat=material[e];
+-    float f=mat.x, delta=theta-mat.y;
+-    device float* out=result+102*e;
+-    float rowMax=0;
+-    if(k<12) {
+-        int j=k;
+-        Jet g[4];
+-        x[j/3].d[j%3]=1;
+-        angleGradient(x,g);
+-        for(int r=0;r<12;++r) {
+-            H[12*r+j]=f*(g[r/3].v[r%3]*g[j/3].v[j%3]+delta*g[r/3].d[r%3]);
+-            if(j==0 && live) out[r]=f*delta*g[r/3].v[r%3];
+-        }
+-    }
+-    simdgroup_barrier(mem_flags::mem_threadgroup);
+-    if(k<12) for(int c=0;c<12;++c) {
+-        rowMax=max(rowMax,abs(H[12*k+c])); Q[12*k+c]=float(k==c);
+-    }
+-    // max is exact, so combining row maxima gives the serial scaleH.
+-    float scaleH=rowMax;
+-    for(ushort o=8;o>0;o>>=1) scaleH=max(scaleH,simd_shuffle_xor(scaleH,o));
+-    simdgroup_barrier(mem_flags::mem_threadgroup);
+-    bool finished=!live;
+-    for(int sweep=0;sweep<14;++sweep) {
+-        bool done=true;
+-        for(int ii=0;ii<11;++ii) for(int jj=ii+1;jj<12;++jj) {
+-            float a=H[12*ii+jj], hii=H[12*ii+ii], hjj=H[12*jj+jj];
+-            bool act=!finished && !(abs(a)<=scaleH*2e-7f);
+-            simdgroup_barrier(mem_flags::mem_threadgroup);
+-            if(act) {
+-                done=false;
+-                float tau=(hjj-hii)/(2*a);
+-                float tt=copysign(1.f,tau)/(abs(tau)+sqrt(1+tau*tau));
+-                float c=rsqrt(1+tt*tt), s=c*tt;
+-                if(k<12) {
+-                    if(k!=ii && k!=jj) {
+-                        float u=H[12*k+ii],v=H[12*k+jj];
+-                        H[12*k+ii]=H[12*ii+k]=c*u-s*v;
+-                        H[12*k+jj]=H[12*jj+k]=s*u+c*v;
+-                    }
+-                    float u=Q[12*k+ii],v=Q[12*k+jj];
+-                    Q[12*k+ii]=c*u-s*v; Q[12*k+jj]=s*u+c*v;
+-                }
+-                if(k==ii) H[12*ii+ii]=hii-tt*a;
+-                if(k==jj) H[12*jj+jj]=hjj+tt*a;
+-                if(k==12) { H[12*ii+jj]=0; H[12*jj+ii]=0; }
+-            }
+-            simdgroup_barrier(mem_flags::mem_threadgroup);
+-        }
+-        if(done) finished=true;
+-        if(simd_all(finished)) break;
+-    }
+-    if(!live) return;
+-    const int2 pairs[10]={{0,0},{0,1},{0,2},{0,3},{1,1},{1,2},{1,3},{2,2},{2,3},{3,3}};
+-    int4 ids=stencil[e];
+-    for(int o=k;o<90;o+=16) {
+-        int2 p=pairs[o/9];
+-        int l=ids[p.x]<=ids[p.y]?p.x:p.y, r=p.x+p.y-l;
+-        int col=o%9/3,row=o%3;
+-        float sum=0;
+-        for(int kk=0;kk<12;++kk) sum+=Q[12*(3*l+row)+kk]*max(0.f,H[12*kk+kk])*Q[12*(3*r+col)+kk];
+-        out[12+o]=sum;
+-    }
+-}
+--- a/src/backends/metal/linear_system/pcg_pair.metal
++++ b/src/backends/metal/linear_system/pcg_pair.metal
+@@ -9,16 +9,9 @@
+ kernel void restrict_fem_pair(device const DF* r,device const uint* offsets,
+                               device const uint* vertices,device float* restricted,
+                               constant PairLayout& l,uint i [[thread_position_in_grid]]) {
+-    uint node=i/3,axis=i%3,j=offsets[node],end=offsets[node+1];
++    uint node=i/3,axis=i%3;
+     float sum=0;
+-    // Coarse nodes span thousands of vertices: issue each batch's gathers before
+-    // its adds. The adds keep the same order and expressions as one at a time.
+-    for(;j+8<=end;j+=8) {
+-        DF v[8];
+-        for(uint k=0;k<8;++k) v[k]=r[l.femOffset+3*vertices[j+k]+axis];
+-        for(uint k=0;k<8;++k) sum+=v[k].h+v[k].l;
+-    }
+-    for(;j<end;++j) {
++    for(uint j=offsets[node];j<offsets[node+1];++j) {
+         DF v=r[l.femOffset+3*vertices[j]+axis];
+         sum+=v.h+v.l;
+     }

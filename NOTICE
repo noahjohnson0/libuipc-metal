@@ -16,3 +16,12 @@ Niesen. This derived source file retains MPL-2.0 terms; it is not covered
 solely by the repository's Apache-2.0 license. Its NVIDIA modifications are
 identified in the file. See https://www.mozilla.org/MPL/2.0/ and
 https://gitlab.com/libeigen/eigen/-/tree/3.4.0 for the license and source.
+
+Metal backend fork. This repository is an unofficial fork of libuipc, not
+affiliated with or endorsed by the libuipc authors. In 2026 Noah Johnson added a
+Metal backend for Apple Silicon (src/backends/metal, scripts/metal, docs/metal,
+include/uipc/common/vector2i_less.h, src/geometry/metis/partition_random.h).
+These additions are licensed under Apache-2.0, like the rest of the repository.
+Each upstream file the fork changed starts with the line "Modified for the Metal
+backend, 2026." The fork's README.md replaces the upstream README; the upstream
+README is linked from it.

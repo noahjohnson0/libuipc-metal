@@ -1,3 +1,4 @@
+# Modified for the Metal backend, 2026.
 include(uipc_utils)
 file(GLOB BACKEND_COMMON_SOURCES CONFIGURE_DEPENDS
     "common/*.h"

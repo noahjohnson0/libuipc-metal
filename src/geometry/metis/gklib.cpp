@@ -1,3 +1,4 @@
+// Modified for the Metal backend, 2026.
 /* Derived from METIS 5.2.1 and GKlib and adapted/reorganized for libuipc.
  * See LICENSE-METIS and LICENSE-GKlib in this directory.
  *

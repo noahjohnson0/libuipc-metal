@@ -1,3 +1,4 @@
+// Modified for the Metal backend, 2026.
 #pragma once
 #include <uipc/geometry/simplicial_complex.h>
 

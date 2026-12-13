@@ -1,3 +1,4 @@
+// Modified for the Metal backend, 2026.
 #include <uipc/core/subscene_model.h>
 #include <uipc/core/subscene_tabular.h>
 #include <uipc/common/log.h>

@@ -1,3 +1,4 @@
+# Modified for the Metal backend, 2026.
 import os 
 import sys
 import shutil

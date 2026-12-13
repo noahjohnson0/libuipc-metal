@@ -1,0 +1,9 @@
+{
+ "name": "b601-fold-cell cloth window, steps 51-200",
+ "url": "https://github.com/noahjohnson0/libuipc-metal/releases/download/workload-1/window-frames.tar.xz",
+ "sha256": "d36845316b1fb8feb69d64509a749ee209d2176689f9963c2f696569d8ba86e9",
+ "bytes": 52874032,
+ "tree_sha256": "f2d82424095671ff9daeef73728fd5c0cb0e3d158b4b5053a4bc81a881909cac",
+ "files": 6030,
+ "steps": [51, 200]
+}

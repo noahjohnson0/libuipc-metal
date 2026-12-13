@@ -1,3 +1,4 @@
+-- Modified for the Metal backend, 2026.
 if is_plat("macosx") then
     includes("metal")
 end

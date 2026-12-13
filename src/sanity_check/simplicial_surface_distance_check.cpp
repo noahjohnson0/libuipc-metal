@@ -1,3 +1,4 @@
+// Modified for the Metal backend, 2026.
 #include <uipc/core/contact_model.h>
 #include <uipc/geometry/simplicial_complex.h>
 #include <uipc/io/simplicial_complex_io.h>

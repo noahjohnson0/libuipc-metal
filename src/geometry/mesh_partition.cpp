@@ -1,3 +1,4 @@
+// Modified for the Metal backend, 2026.
 #include <uipc/geometry/utils/mesh_partition.h>
 #include <uipc/geometry/utils/label_connected_vertices.h>
 #include <uipc/common/vector.h>
