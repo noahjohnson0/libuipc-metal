@@ -62,5 +62,10 @@ if(UIPC_WITH_CUDA_BACKEND)
     add_subdirectory(cuda)
 endif()
 
-
-
+if(APPLE)
+    # Only build these components when their target or a consumer is requested.
+    add_subdirectory(metal EXCLUDE_FROM_ALL)
+    if(UIPC_BUILD_PYBIND)
+        add_subdirectory(metal/plugin)
+    endif()
+endif()

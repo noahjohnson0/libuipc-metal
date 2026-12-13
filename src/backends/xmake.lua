@@ -1,3 +1,7 @@
+if is_plat("macosx") then
+    includes("metal")
+end
+
 if has_config("backend_cuda") then
     includes("cuda")
 end

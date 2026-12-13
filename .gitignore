@@ -48,3 +48,4 @@ vsxmake*/
 
 # local dev notes
 docs/development/backend_cuda/
+/.scratch/

@@ -95,6 +95,10 @@ def copy_shared_libs(config:str, binary_dir:pathlib.Path, pyuipc_lib:pathlib.Pat
         print(f'Copying {file}')
         shutil.copy(file, target_dir)
 
+    if (shared_lib_dir / "libuipc_backend_metal.dylib").is_file():
+        for name in ("uipc.metallib", "cloth_engine.py"):
+            shutil.copy(shared_lib_dir / name, target_dir / name)
+
     return target_dir
 
 def generate_build_stubs(binary_dir):
