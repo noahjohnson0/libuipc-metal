@@ -37,8 +37,6 @@ distances, ratios) has to be reproducible by someone else from what is committed
 
 ## Before a claim goes public
 
-Written rules alone have not been enough: a table that compared two GPUs at different timing
-boundaries and on different amounts of work was published with a sentence admitting it. So:
 
 - **An unequal comparison is not published, with or without a caveat.** A ratio, "x faster",
   or a table beside another GPU, backend or implementation needs both sides run by our own
@@ -56,3 +54,16 @@ boundaries and on different amounts of work was published with a sentence admitt
 - **When in doubt, cut.** A missing number costs nothing; a wrong one costs the repository's
   credibility.
 
+## Claims check
+
+`scripts/check_claims.py` enforces the rules above mechanically on README.md (down to
+`<!--claims:end-->`, where upstream's README starts) and docs/metal: every measurement
+carries a `<!--rec:...-->` reference to the record field it came from and must equal it at
+the printed precision; the records it reads, and commits cited in the docs, must be in this
+repository's history; a comparison needs a `<!--cmp:...-->` marker whose records agree on
+boundary, inputs and work; caveat phrases next to a comparison and wording that points at
+evidence outside the repository fails; and a change to claim lines must add a review under `docs/reviews/`. The
+script's docstring gives the marker syntax. GitHub Actions are not enabled on this fork, so
+the pre-push hook is the gate: install it once per clone with `bash scripts/install_hooks.sh`,
+and run `python3 scripts/check_claims.py --base origin/main --rev HEAD` before opening a pull
+request.
