@@ -56,14 +56,20 @@ distances, ratios) has to be reproducible by someone else from what is committed
 
 ## Claims check
 
-`scripts/check_claims.py` enforces the rules above mechanically on README.md (down to
-`<!--claims:end-->`, where upstream's README starts) and docs/metal: every measurement
-carries a `<!--rec:...-->` reference to the record field it came from and must equal it at
-the printed precision; the records it reads, and commits cited in the docs, must be in this
-repository's history; a comparison needs a `<!--cmp:...-->` marker whose records agree on
-boundary, inputs and work; caveat phrases next to a comparison and wording that points at
-evidence outside the repository fails; and a change to claim lines must add a review under `docs/reviews/`. The
-script's docstring gives the marker syntax. GitHub Actions are not enabled on this fork, so
-the pre-push hook is the gate: install it once per clone with `bash scripts/install_hooks.sh`,
-and run `python3 scripts/check_claims.py --base origin/main --rev HEAD` before opening a pull
-request.
+`scripts/check_claims.py` is a lint for the rules above on README.md (down to
+`<!--claims:end-->`, where upstream's README starts) and docs/metal. It fails
+when a measurement has no `<!--rec:...-->` reference to the record field it came from or
+does not equal it at the printed precision; when a record is uncommitted, names a commit
+outside this repository's history or a dirty tree; when the statistic or unit in the text
+differs from the one computed; when numbers from different machines or implementations
+share a section without a `<!--cmp:...-->` marker whose records agree on boundary, inputs
+and work; when a caveat phrase sits next to a comparison; when wording points at evidence
+outside the repository; and, with `--base`, when a change to the docs has no review table
+under `docs/reviews/`. The script's docstring gives the marker syntax.
+
+It cannot tell whether a record is honest, whether the rows chosen are the fair ones, or
+whether a qualitative sentence is true, so an independent review is still required. GitHub Actions are not
+enabled on this fork, so nothing runs it on the server side.
+Install the pre-push hook once per clone with `bash scripts/install_hooks.sh`; it runs the
+checker as committed in the pushed revision, and `git push --no-verify` skips it. Run
+`python3 scripts/check_claims.py --base origin/main --rev HEAD` before opening a pull request.

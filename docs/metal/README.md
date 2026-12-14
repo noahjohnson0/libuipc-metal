@@ -54,9 +54,8 @@ scene:
 - Every step's outputs and solver counts match the hashes recorded in
   [`scripts/metal/expected.json`](../../scripts/metal/expected.json).
 
-[`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) checks these properties. It passed
-from a fresh clone of this repository on a Mac Studio (M5 Max), and the installed package
-ran the example: [records/synthetic](records/synthetic/gate.log).
+[`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) checks these properties. Its passing
+run on a Mac Studio (M5 Max) is in [records/synthetic](records/synthetic/gate.log).
 
 **What is not byte-exact, or not verified.** Metal is *not* bitwise equal to CUDA. Its
 reductions run in a different order, and it uses float-float and FP32 arithmetic where
@@ -73,16 +72,15 @@ No throughput figures and no comparison with another GPU are published at this r
 
 Requirements:
 
-- an Apple Silicon Mac running macOS 26 or later (build and gate tested on macOS 27.2);
+- an Apple Silicon Mac running macOS 26 or later;
 - Xcode, selected with `xcode-select`, its license accepted and first-launch setup done,
   with its Metal Toolchain component (`xcrun metal` must work);
 - Homebrew `pkgconf` (vcpkg needs `pkg-config`) and `flock` (for the gate's GPU lock);
 - Python 3.12 (Homebrew `python@3.12` provides `python3.12`);
 - [vcpkg](https://github.com/microsoft/vcpkg).
 
-CMake and Ninja come from the Python requirements. These steps were run from a fresh
-clone with Xcode 27.0 on macOS 27.2, on a Mac whose Homebrew and vcpkg binary cache were
-already set up.
+CMake and Ninja come from the Python requirements. The compiler versions of the
+recorded gate run are in [records/synthetic/build.txt](records/synthetic/build.txt).
 
 ```bash
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer

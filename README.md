@@ -7,7 +7,7 @@
 **What it is.** `Engine("metal")` runs libuipc's incremental potential contact solver on
 the GPU of an Apple Silicon Mac. It supports one class of scene: a single strain-limiting
 cloth shell, with discrete-shell bending, in frictional IPC contact with fixed or driven
-affine boxes. The whole Newton step runs on the GPU, usually in one command submission: contact
+affine boxes. The whole Newton step runs on the GPU (on the synthetic scene, usually in one command submission): contact
 search, assembly, MAS-preconditioned PCG, CCD and line search. A batched encoder runs many
 independent scenes as lanes of one grid. The code is in
 [`src/backends/metal`](src/backends/metal).
@@ -17,7 +17,7 @@ independent scenes as lanes of one grid. The code is in
 - **Byte-exact on the public synthetic scene.** Batched lanes reproduce the single-scene
   engine bit for bit, at 1 and 64 lanes, and a step repeated after a candidate-list
   overflow reproduces the run without overflow. `scripts/metal/gate.sh` checks these
-  properties; its passing run from a fresh clone is in
+  properties; its passing run is in
   [docs/metal/records/synthetic](docs/metal/records/synthetic/gate.log).
 - **Not byte-exact against CUDA.** Metal uses float-float and FP32 where CUDA uses FP64,
   and its reductions run in a different order.

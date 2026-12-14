@@ -19,9 +19,9 @@ attributes, the animator and the Python API keep their host types, including FP6
 | `tools/` | Standalone replay (`window`), overflow probe (`cap_probe`), frame export, A/B timing scripts. |
 
 The core changes are small. `std::less<Vector2i>` specializations are replaced with a
-named comparator, because libc++ rejects them. An opt-in METIS random stream reproduces
-the glibc sequence, so a Mac partitions a mesh into the same clusters as the Linux CUDA
-build (`mesh_partition_linux_compatible`).
+named comparator, because libc++ rejects them. An opt-in METIS random stream
+(`mesh_partition_linux_compatible`) is meant to give a Mac the same mesh partitions as
+the Linux CUDA build; no test in this repository compares them.
 
 ## One step on the GPU
 
@@ -55,14 +55,14 @@ doubles the list and repeats the step from its saved start pose.
   contact Hessian blocks as float pairs.
 - **Compilation.** Shaders are compiled with `-fno-fast-math`. Reductions use fixed trees
   and fixed orders: contact lists are canonically ordered, and incidence lists are
-  counting-sorted. The output is therefore reproducible bit for bit across runs and lane
-  counts. It is not bitwise equal to CUDA's FP64 path.
+  counting-sorted. On the synthetic scene, on the Mac Studio that recorded
+  `expected.json`, the output is reproducible bit for bit across runs and at 1 and 64 lanes. It is not bitwise equal to CUDA's FP64 path.
 
 ## Performance work
 
-The kernel optimizations in this tree are listed below. Each keeps the accepted pose,
-contact counts, incidence and forces byte-identical; the gate checks this on the synthetic
-scene.
+The kernel optimizations in this tree are listed below. The gate checks that the current
+tree reproduces `expected.json` on the synthetic scene; it does not show that each
+optimization on its own left the outputs unchanged.
 
 - Reuse of the accepted trial's contact query.
 - Routed material terms read in place.
