@@ -14,36 +14,30 @@ independent scenes as lanes of one grid. The code is in
 
 **Status.**
 
-- **Runs.** An earlier build of the engine completed a 23,965-step cloth simulation
-  workload. In that single run, the workload's outcome metrics agreed with one CUDA
-  reference run. Those runs are private records.
-- **Byte-exact.**
-  - Batched lanes reproduce the single-scene engine bit for bit.
-  - Each optimization was gated byte-exact on a 150-step window of that workload (per
-    private development records; the public records cover the last six builds).
-  - An M4 Pro and an M5 Max produce identical bytes on that window (public records).
-  - `scripts/metal/gate.sh` checks these properties on a public synthetic scene.
-- **Not byte-exact against CUDA.** Metal uses float-float and FP32 where CUDA uses FP64.
-  From the same recorded CUDA state, one step differs by up to 1.75 µm in cloth position.
-  It reproduces all 48 line-search decisions on 20 recorded CUDA Newton systems.
+- **Byte-exact on the public synthetic scene.** Batched lanes reproduce the single-scene
+  engine bit for bit, at 1 and 64 lanes, and a step repeated after a candidate-list
+  overflow reproduces the run without overflow. `scripts/metal/gate.sh` checks these
+  properties; its passing run from a fresh clone is in
+  [docs/metal/records/synthetic](docs/metal/records/synthetic/gate.log).
+- **Not byte-exact against CUDA.** Metal uses float-float and FP32 where CUDA uses FP64,
+  and its reductions run in a different order.
 - **Not verified.**
-  - Full-run equivalence to CUDA.
-  - Scenes outside the supported scope.
-  - Machines other than the two Macs measured.
+  - Equivalence to CUDA, per step or over a full run.
+  - Scenes other than the synthetic scene.
+  - Macs other than the Mac Studio (M5 Max) that recorded the gate's expected outputs.
 
 [Full status](docs/metal/README.md#status)
 
-**Performance.** No comparison with another GPU is published. An earlier table against an
-RTX 4090 timed the two sides at different boundaries (`world.advance()` on CUDA, the GPU step
-alone on Metal) and on different trajectories, so it was withdrawn until both sides can be timed
-the same way on the same work. Mac figures and their records are in
-[docs/metal/performance.md](docs/metal/performance.md).
+**Performance.** No throughput figures and no comparison with another GPU are published at
+this revision. [docs/metal/performance.md](docs/metal/performance.md) shows how to time a
+scene with the replay tool.
 
 **Build and test on macOS.** You need Xcode with the Metal Toolchain, Homebrew, Python
 3.12 and vcpkg. The build uses the Python bindings (`-DUIPC_BUILD_PYBIND=ON`).
 [`scripts/metal/gate.sh`](scripts/metal/gate.sh) is the byte-exact gate. The exact commands are in
 [docs/metal/README.md](docs/metal/README.md#build-and-run-on-macos).
 
+<!--claims:end-->
 ---
 
 # libuipc

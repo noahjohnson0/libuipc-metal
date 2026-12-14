@@ -52,19 +52,17 @@ doubles the list and repeats the step from its saved start pose.
   after subtracting a local origin in float-float. Contact distance and CCD arithmetic
   use float-float where an FP32 result could move a feasibility decision.
 - **Opt-in mode.** `UIPC_CONTACT_PRECISION=6` stores lagged friction frames and normal
-  contact Hessian blocks as float pairs. It narrows the single-step distance to CUDA. In
-  development measurements it cost about 5% GPU time, which is not in these records.
+  contact Hessian blocks as float pairs.
 - **Compilation.** Shaders are compiled with `-fno-fast-math`. Reductions use fixed trees
   and fixed orders: contact lists are canonically ordered, and incidence lists are
-  counting-sorted. The output is therefore reproducible bit for bit across runs, lane
-  counts and the two Apple GPUs measured. It is not bitwise equal to CUDA's FP64 path.
+  counting-sorted. The output is therefore reproducible bit for bit across runs and lane
+  counts. It is not bitwise equal to CUDA's FP64 path.
 
 ## Performance work
 
-Every optimization that changed a kernel had to leave the accepted pose, contact counts,
-incidence and forces byte-identical on the 150-step window before it landed. The
-optimizations that landed are listed below. [performance.md](performance.md) has the
-throughput history.
+The kernel optimizations in this tree are listed below. Each keeps the accepted pose,
+contact counts, incidence and forces byte-identical; the gate checks this on the synthetic
+scene.
 
 - Reuse of the accepted trial's contact query.
 - Routed material terms read in place.
