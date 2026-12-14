@@ -14,7 +14,7 @@ upstream's `pyproject.toml` at that commit, 0.9.0.
 - [Performance](#performance)
 - [Build and run on macOS](#build-and-run-on-macos)
 - [Testing gates](#testing-gates)
-- [Design](design.md) · [Gates in detail](gates.md) · [Performance records](performance.md)
+- [Design](design.md) · [Gates in detail](gates.md) · [Timing a scene](performance.md)
 
 ## Scope
 
@@ -44,92 +44,43 @@ notes cover each stage: [design.md](design.md).
 
 ## Status
 
-**What runs.** An earlier build of the registered engine completed a 95.9 s cloth
-simulation workload of 23,965 steps at 4 ms. The workload has a 3,721-vertex cloth and 13
-fixed or driven boxes. In that single run, the workload's outcome metrics agreed with one
-CUDA reference run. Those runs are private records. The synthetic scene in this
-repository runs through the same engine and is the public test case.
-
 **What is byte-exact.** Byte-exact here means identical bytes in the accepted positions,
-the contact counts, the contact incidence and the contact forces.
+the contact counts, the contact incidence and the contact forces. On the public synthetic
+scene:
 
 - The batched encoder reproduces the single-scene engine on every lane, at 1 and 64 lanes.
-- Each kernel optimization in the development history was accepted only if it left
-  those bytes unchanged on 150 recorded steps of the workload, at 1 and at 64 lanes. The
-  public records hold the A/B runs of the last six builds. Every lane of every pass in
-  them matched.
-- An M5 Max and an M4 Pro reproduced the same recorded outputs for those 150 steps
-  (the `machine.txt` tree hashes match, and every lane verified).
-- When a candidate list overflows, the engine regrows it and repeats the step. On the
-  synthetic scene the public outputs then match a run without overflow byte for byte.
+- When a candidate list overflows, the engine regrows it and repeats the step. The public
+  outputs then match a run without overflow byte for byte.
+- Every step's outputs and solver counts match the hashes recorded in
+  [`scripts/metal/expected.json`](../../scripts/metal/expected.json).
 
-[`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) checks these properties on the
-public synthetic scene. It passed from a fresh clone of this repository on a Mac Studio
-(M5 Max), and the installed package ran the example: [records/synthetic](records/synthetic/gate.log).
+[`scripts/metal/gate.sh`](../../scripts/metal/gate.sh) checks these properties. Its passing
+run on a Mac Studio (M5 Max) is in [records/synthetic](records/synthetic/gate.log).
 
 **What is not byte-exact, or not verified.** Metal is *not* bitwise equal to CUDA. Its
 reductions run in a different order, and it uses float-float and FP32 arithmetic where
-CUDA uses FP64.
-
-- **Recorded CUDA systems.** On 20 Newton systems recorded from CUDA at two loaded steps,
-  the Metal solver reproduced all 48 of CUDA's line-search accept/reject decisions.
-- **Single steps.** Started from the CUDA state at those two steps, the engine's
-  accepted cloth differs from CUDA's by at most 1.75 µm and 0.50 µm. Its per-vertex
-  friction differs by 4.4% and 0.40% relative L2. A CUDA run restarted from the same
-  state repeats itself to within 55 nm and 0.13%, and 213 nm and 0.18%. The single-step
-  difference is therefore larger than CUDA's own repeat spread.
-- **Full workload.** Equivalence to CUDA over the whole run is not established. The
-  trajectories diverge chaotically, as two CUDA runs do. A written outcome-equivalence
-  test compared eight perturbed Metal runs with three CUDA runs. It ran only for an opt-in
-  higher-precision contact mode, `UIPC_CONTACT_PRECISION=6`, and that mode failed two of
-  its thirteen metrics. The default mode has not been through that test.
-- **Builds measured.** The full-length run and the single-step comparisons used earlier
-  builds. Each later change was gated byte-exact on the 150-step window. None was
-  re-checked over the full run.
-- **Workload coverage.** Only the workload above and the synthetic scene have been run.
-  Other scenes within the supported scope have not been tested.
-
-The workload and its CUDA captures are private and are not in this repository. The
-records here keep the measured rows, the derived numbers and the commands. The
-[gates document](gates.md) gives the per-step and outcome methods.
+CUDA uses FP64. This repository has no check of how close the two are, per step or over a
+full run. Scenes other than the synthetic scene have not been tested, and the gate's
+expected outputs have been reproduced only on the Mac that recorded them.
 
 ## Performance
 
-Throughput on that cloth workload over steps 51–200 (150 steps, 5 Newton iterations
-per step). "Advance" counts only the time inside the solver step. Higher is better.
-
-The rates come from the replay tool (`src/backends/metal/tools/window`). It runs the
-engine's GPU step on recorded inputs for each step, from encode to completion. It does not
-include `world.advance()`'s Python host work: reading the scene, the animator and
-`retrieve()`.
-
-| Machine | Scenes in flight | Advance steps/s |
-|---|---:|---:|
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | 1 | **25.50** |
-| Mac Studio, M5 Max, 40-core GPU, 128 GB | 64 (one batched grid) | **79.70** |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 1 | 16.98 |
-| MacBook Pro 16-inch, M4 Pro, 20-core GPU, 48 GB | 64 (one batched grid) | 33.88 |
-
-Each row is the mean of interleaved repeats, and every lane of every repeat matched the
-expected bytes. No comparison with another GPU is published: an earlier one against an
-RTX 4090 timed the two sides at different boundaries and on different work, and was
-withdrawn. [Method, ranges and raw rows](performance.md)
+No throughput figures and no comparison with another GPU are published at this revision.
+[performance.md](performance.md) shows how to time a scene with the replay tool.
 
 ## Build and run on macOS
 
 Requirements:
 
-- an Apple Silicon Mac running macOS 26 or later (build and gate tested on 27.2; the
-  replay tools also ran on 26.7.3);
+- an Apple Silicon Mac running macOS 26 or later;
 - Xcode, selected with `xcode-select`, its license accepted and first-launch setup done,
   with its Metal Toolchain component (`xcrun metal` must work);
 - Homebrew `pkgconf` (vcpkg needs `pkg-config`) and `flock` (for the gate's GPU lock);
 - Python 3.12 (Homebrew `python@3.12` provides `python3.12`);
 - [vcpkg](https://github.com/microsoft/vcpkg).
 
-CMake and Ninja come from the Python requirements. These steps were run from a fresh
-clone with Xcode 27.0 on macOS 27.2, on a Mac whose Homebrew and vcpkg binary cache were
-already set up.
+CMake and Ninja come from the Python requirements. The compiler versions of the
+recorded gate run are in [records/synthetic/build.txt](records/synthetic/build.txt).
 
 ```bash
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
@@ -198,6 +149,3 @@ differing check:
    regrow and repeat their step (at least one regrowth is required). Each step's public
    outputs must match the first run's byte for byte. A direct replay must refuse a truncated
    list.
-
-The CUDA comparisons and the full-workload tests need the private workload and a CUDA
-machine. [gates.md](gates.md) describes them.

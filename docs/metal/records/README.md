@@ -1,15 +1,14 @@
 # Measurement records
 
-These are the raw rows behind [performance.md](../performance.md) and the gate runs of this
-tree. Host manifests are reduced to hardware and toolchain lines. Commit hashes in
-`machine.txt` name builds in the private development history. The shader-library SHA-256
-beside each one identifies the binary that ran.
+Raw records kept in the tree. No figure in these docs is taken from them except the
+synthetic gate run. The engine commits named in `machine.txt` do not resolve in this
+repository's history, and the replayed workload inputs are not part of it.
 
 | Directory | What it holds |
 |---|---|
 | `studio-m5-max/n1`, `n64` | Interleaved A/B on a Mac Studio (M5 Max, 40-core GPU, 128 GB). Arm `pipe` is this tree's backend, and `coop` is the previous build. 5 rounds at 1 lane and 2 rounds at 64 lanes over the 150-step window. |
 | `studio-m5-max/coop-n1`, `coop-n64` | The earlier A/B on the same Mac Studio: `d4` against `coop`. |
-| `studio-m5-max/history-n1`, `history-n64` | An earlier four-arm A/B on the same Mac Studio, for the build history table. |
+| `studio-m5-max/history-n1`, `history-n64` | An earlier four-arm A/B on the same Mac Studio. |
 | `macbook-pro-m4-pro/n1`, `n64` | The `ae`/`pipe` A/B on a MacBook Pro 16-inch (M4 Pro, 20-core GPU, 48 GB). `ae` is the previous build. |
 | `macbook-pro-m4-pro/coop-n1`, `coop-n64` | The earlier `d4`/`coop` A/B on the M4 Pro. |
 | `rtx4090` | Stock CUDA `pyuipc` 0.0.30 on an RTX 4090. Per-process step and advance timestamps (`p*.ticks.json`), solver counts (`p*.json`), nvidia-smi samples (`power.csv`: time, board W, GPU util %, SM MHz, memory MHz, memory used MiB, temperature °C, throttle reasons), per-process GPU memory, the scene's solver configuration, `analyze.py` and `score.json`. `n16-mps-probe` is the run that did not fit. |
